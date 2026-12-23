@@ -64,10 +64,7 @@ function tfp_dashboard_render_update_profile_content()
                         <input type="text" name="shipping_country" value="<?php echo esc_attr(get_user_meta($user->ID, 'shipping_country', true)); ?>">
                     </label>
 
-                    <label>
-                        <?php esc_html_e('Discord User Name', 'tfp-dashboard'); ?>
-                        <input type="text" name="discord_username" value="<?php echo esc_attr(get_user_meta($user->ID, 'tfp_discord_username', true)); ?>" placeholder="<?php esc_attr_e('e.g. yourname_1234', 'tfp-dashboard'); ?>">
-                    </label>
+                    <p class="tfp-dash-form__hint">Discord is connected from your Profile page using secure Discord authorization.</p>
 
                     <label>
                         <?php esc_html_e('Email', 'tfp-dashboard'); ?>
