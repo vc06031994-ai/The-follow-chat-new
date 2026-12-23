@@ -150,7 +150,7 @@ function tfp_dashboard_render_profile_content()
                 <p class="tfp-profile-section__sub"><?php esc_html_e('How we reach you outside the LMS', 'tfp-dashboard'); ?></p>
 
                 <div class="tfp-profile-section__view">
-                    <div class="tfp-profile-row"><span><?php esc_html_e('Discord Username', 'tfp-dashboard'); ?></span><p data-field="discord_username"><?php echo esc_html($discord ?: '—'); ?></p></div>
+                    <div class="tfp-profile-row"><span><?php esc_html_e('Discord Account', 'tfp-dashboard'); ?></span><div data-field="discord_username"><?php echo do_shortcode('[tfp_discord_connect]'); ?></div></div>
                     <div class="tfp-profile-row">
                         <span><?php esc_html_e('Preferred Contact', 'tfp-dashboard'); ?></span>
                         <p data-field="preferred_contact"><?php echo esc_html(!empty($preferred_contact) ? implode(', ', array_map(fn($k) => $contact_options[$k] ?? $k, $preferred_contact)) : '—'); ?></p>
@@ -163,10 +163,7 @@ function tfp_dashboard_render_profile_content()
 
                 <form class="tfp-profile-section__edit-form" data-tfp-profile-form data-section="connection" hidden>
                     <input type="hidden" name="section" value="connection">
-                    <label>
-                        <?php esc_html_e('Discord Username', 'tfp-dashboard'); ?>
-                        <input type="text" name="discord_username" value="<?php echo esc_attr($discord); ?>" placeholder="<?php esc_attr_e('e.g. yourname_1234', 'tfp-dashboard'); ?>">
-                    </label>
+                    <p class="tfp-profile-section__sub">Discord is linked securely through your Discord account. Use the connection control above to manage it.</p>
 
                     <fieldset class="tfp-profile-checkgroup">
                         <span><?php esc_html_e('Preferred Contact', 'tfp-dashboard'); ?></span>
