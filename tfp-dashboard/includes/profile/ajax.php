@@ -127,8 +127,9 @@ function tfp_profile_save_personal_information($user_id)
 
 function tfp_profile_save_connection_details($user_id)
 {
-    $discord = isset($_POST['discord_username']) ? sanitize_text_field(wp_unslash($_POST['discord_username'])) : '';
-
+    // Discord identity is managed exclusively by the Discord OAuth plugin.
+    // Never accept a manually submitted username here, as it could overwrite
+    // the verified Discord identity stored by the OAuth callback.
     $allowed_contact = ['email', 'discord', 'phone'];
     $preferred_contact = isset($_POST['preferred_contact']) && is_array($_POST['preferred_contact'])
         ? array_values(array_intersect($allowed_contact, array_map('sanitize_key', wp_unslash($_POST['preferred_contact']))))
@@ -139,7 +140,6 @@ function tfp_profile_save_connection_details($user_id)
         ? array_values(array_intersect($allowed_notifications, array_map('sanitize_key', wp_unslash($_POST['notification_settings']))))
         : [];
 
-    update_user_meta($user_id, 'tfp_discord_username', $discord);
     update_user_meta($user_id, 'tfp_preferred_contact', $preferred_contact);
     update_user_meta($user_id, 'tfp_notification_settings', $notification_settings);
 
@@ -147,7 +147,7 @@ function tfp_profile_save_connection_details($user_id)
         'success' => true,
         'message' => __('Your connection details have been updated.', 'tfp-dashboard'),
         'values'  => [
-            'discord_username'       => $discord,
+            'discord_username'       => (string) get_user_meta($user_id, 'tfp_discord_username', true),
             'preferred_contact'      => $preferred_contact,
             'notification_settings'  => $notification_settings,
         ],
