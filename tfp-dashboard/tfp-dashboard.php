@@ -2,7 +2,7 @@
 /**
  * Plugin Name: TFP Dashboard
  * Description: Custom-coded student dashboard (Home, Grades, Communication, Documents, Calendar, Profile) for The Follow Project. Reuses helper functions from the TFP Authentication plugin. Not built with Elementor — fully custom templates for app-like behaviour and pixel-perfect design control.
- * Version: 1.3.14
+ * Version: 1.3.20
  * Author: The Follow Project
  * Text Domain: tfp-dashboard
  */
@@ -10,7 +10,7 @@
 if (!defined('ABSPATH'))
     exit;
 
-define('TFP_DASH_VERSION', '1.3.14');
+define('TFP_DASH_VERSION', '1.3.20');
 define('TFP_DASH_PATH', plugin_dir_path(__FILE__));
 define('TFP_DASH_URL', plugin_dir_url(__FILE__));
 
@@ -32,6 +32,7 @@ register_activation_hook(__FILE__, function () {
 
     require_once ABSPATH . 'wp-admin/includes/upgrade.php';
     dbDelta($sql);
+
 });
 
 require_once TFP_DASH_PATH . 'includes/helpers.php';
@@ -94,28 +95,55 @@ require_once TFP_DASH_PATH . 'includes/grades/helpers.php';
 require_once TFP_DASH_PATH . 'includes/grades/admin.php';
 require_once TFP_DASH_PATH . 'includes/admin/submissions.php';
 require_once TFP_DASH_PATH . 'includes/admin/attendance-history.php';
+require_once TFP_DASH_PATH . 'includes/admin/dashboard.php';
+require_once TFP_DASH_PATH . 'includes/admin/verification.php';
+require_once TFP_DASH_PATH . 'includes/admin/documents.php';
+require_once TFP_DASH_PATH . 'includes/admin/cohorts.php';
+require_once TFP_DASH_PATH . 'includes/admin/cohort-detail.php';
+require_once TFP_DASH_PATH . 'includes/admin/course-csv-import.php';
+require_once TFP_DASH_PATH . 'includes/admin/courses.php';
+require_once TFP_DASH_PATH . 'includes/admin/curriculum-courses.php';
+require_once TFP_DASH_PATH . 'includes/admin/curriculum-modules.php';
+require_once TFP_DASH_PATH . 'includes/admin/categories.php';
+require_once TFP_DASH_PATH . 'includes/admin/course-detail.php';
+require_once TFP_DASH_PATH . 'includes/admin/course-editor.php';
+require_once TFP_DASH_PATH . 'includes/admin/activity.php';
+require_once TFP_DASH_PATH . 'includes/admin/facilitators.php';
+require_once TFP_DASH_PATH . 'includes/admin/payments.php';
 require_once TFP_DASH_PATH . 'includes/page-program.php';
 require_once TFP_DASH_PATH . 'includes/program/course-detail.php';
 require_once TFP_DASH_PATH . 'includes/page-grades.php';
 require_once TFP_DASH_PATH . 'includes/page-documents.php';
 require_once TFP_DASH_PATH . 'includes/page-calendar.php';
 require_once TFP_DASH_PATH . 'includes/student-experience.php';
+require_once TFP_DASH_PATH . 'includes/admin/calendar.php';
 
 add_action('template_redirect', function () {
-    if (function_exists('tfp_dashboard_is_dashboard_page') && tfp_dashboard_is_dashboard_page()) {
-        if (!defined('DONOTCACHEPAGE')) {
-            define('DONOTCACHEPAGE', true);
+    $is_dashboard = function_exists('tfp_dashboard_is_dashboard_page') && tfp_dashboard_is_dashboard_page();
+    $is_week_player = function_exists('tfp_dashboard_current_template_slug') && tfp_dashboard_current_template_slug() === 'tfp-dashboard-week';
+    if ($is_dashboard || $is_week_player) {
+        if (!defined('DONOTCACHEPAGE')) define('DONOTCACHEPAGE', true);
+        if (!defined('DONOTCACHEOBJECT')) define('DONOTCACHEOBJECT', true);
+        if (!defined('DONOTCACHEDB')) define('DONOTCACHEDB', true);
+        if (!headers_sent()) {
+            nocache_headers();
+            header('Vary: Cookie', false);
         }
     }
-}, 1);
+}, 0);
+
+add_filter('rocket_cache_reject_uri', function ($uris) {
+    $uris[] = '/class-week/';
+    return $uris;
+});
 
 add_action('wp_enqueue_scripts', function () {
     if (function_exists('tfp_checkout_is_template_page') && tfp_checkout_is_template_page()) {
         wp_enqueue_style('tfp-dashboard-base', TFP_DASH_URL . 'assets/css/core.css', [], TFP_DASH_VERSION);
         wp_enqueue_style('tfp-dashboard-core', TFP_DASH_URL . 'assets/css/dashboard.css', ['tfp-dashboard-base'], TFP_DASH_VERSION);
         wp_enqueue_style('tfp-dashboard-components', TFP_DASH_URL . 'assets/css/components.css', ['tfp-dashboard-core'], TFP_DASH_VERSION);
-        wp_enqueue_style('tfp-checkout', TFP_DASH_URL . 'assets/css/checkout.css', ['tfp-dashboard-components'], TFP_DASH_VERSION);
-        wp_enqueue_script('tfp-checkout', TFP_DASH_URL . 'assets/js/checkout.js', [], TFP_DASH_VERSION, true);
+        wp_enqueue_style('tfp-checkout', TFP_DASH_URL . 'assets/css/checkout.css', ['tfp-dashboard-components'], filemtime(TFP_DASH_PATH . 'assets/css/checkout.css'));
+        wp_enqueue_script('tfp-checkout', TFP_DASH_URL . 'assets/js/checkout.js', [], filemtime(TFP_DASH_PATH . 'assets/js/checkout.js'), true);
         wp_localize_script('tfp-checkout', 'tfpCheckoutSettings', [
             'ajaxUrl' => admin_url('admin-ajax.php'),
             'nonce' => wp_create_nonce('tfp_checkout_nonce'),
@@ -158,7 +186,7 @@ add_action('wp_enqueue_scripts', function () {
     $template = tfp_dashboard_current_template_slug();
 
     if ($template === 'tfp-dashboard-home') {
-        wp_enqueue_style('tfp-checkout', TFP_DASH_URL . 'assets/css/checkout.css', ['tfp-dashboard-components'], TFP_DASH_VERSION);
+        wp_enqueue_style('tfp-checkout', TFP_DASH_URL . 'assets/css/checkout.css', ['tfp-dashboard-components'], filemtime(TFP_DASH_PATH . 'assets/css/checkout.css'));
         wp_enqueue_style('tfp-course-checkout', TFP_DASH_URL . 'assets/css/course-checkout.css', ['tfp-checkout'], TFP_DASH_VERSION);
         wp_enqueue_style('tfp-dashboard-program', TFP_DASH_URL . 'assets/css/program.css', ['tfp-course-checkout'], TFP_DASH_VERSION);
         wp_enqueue_script('tfp-course-checkout', TFP_DASH_URL . 'assets/js/course-checkout.js', [], TFP_DASH_VERSION, true);
@@ -178,6 +206,7 @@ add_action('wp_enqueue_scripts', function () {
             'productId' => $product_id,
             'faApproved' => !empty($state['fa_status']) && $state['fa_status'] === 'approved',
             'faDiscount' => isset($state['fa_discount']) ? (int) $state['fa_discount'] : 0,
+            'purchaseAgreementsEnabled' => function_exists('tfp_course_purchase_agreements_enabled') ? tfp_course_purchase_agreements_enabled() : false,
         ]);
 
         if (function_exists('tfp_stripe_is_configured') && tfp_stripe_is_configured()) {
@@ -277,8 +306,14 @@ add_action('wp_enqueue_scripts', function () {
     }
 
     if ($template === 'tfp-dashboard-facilitator-meetings') {
-        wp_enqueue_style('tfp-dashboard-facilitator-meetings', TFP_DASH_URL . 'assets/css/facilitator-meetings.css', ['tfp-dashboard-facilitator'], TFP_DASH_VERSION);
-        wp_enqueue_script('tfp-dashboard-facilitator-meetings', TFP_DASH_URL . 'assets/js/facilitator-meetings.js', ['tfp-dashboard-facilitator'], TFP_DASH_VERSION, true);
+        // File timestamps invalidate cached meeting assets after focused UI updates.
+        $meetings_css_path = TFP_DASH_PATH . 'assets/css/facilitator-meetings.css';
+        $meetings_js_path = TFP_DASH_PATH . 'assets/js/facilitator-meetings.js';
+        $meetings_css_version = file_exists($meetings_css_path) ? (string) filemtime($meetings_css_path) : TFP_DASH_VERSION;
+        $meetings_js_version = file_exists($meetings_js_path) ? (string) filemtime($meetings_js_path) : TFP_DASH_VERSION;
+
+        wp_enqueue_style('tfp-dashboard-facilitator-meetings', TFP_DASH_URL . 'assets/css/facilitator-meetings.css', ['tfp-dashboard-facilitator'], $meetings_css_version);
+        wp_enqueue_script('tfp-dashboard-facilitator-meetings', TFP_DASH_URL . 'assets/js/facilitator-meetings.js', ['tfp-dashboard-facilitator'], $meetings_js_version, true);
     }
 
     if ($template === 'tfp-dashboard-communication') {
@@ -340,11 +375,18 @@ add_action('wp_enqueue_scripts', function () {
 
     if ($template === 'tfp-dashboard-week') {
         wp_enqueue_style('tfp-dashboard-forms', TFP_DASH_URL . 'assets/css/forms.css', ['tfp-dashboard-components'], TFP_DASH_VERSION);
-        wp_enqueue_style('tfp-dashboard-week', TFP_DASH_URL . 'assets/css/week.css', ['tfp-dashboard-components', 'tfp-dashboard-forms'], TFP_DASH_VERSION);
-        wp_enqueue_style('tfp-dashboard-week-quiz', TFP_DASH_URL . 'assets/css/week-quiz.css', ['tfp-dashboard-week'], TFP_DASH_VERSION);
-        wp_enqueue_script('tfp-dashboard-week', TFP_DASH_URL . 'assets/js/week.js', [], TFP_DASH_VERSION, true);
-        wp_enqueue_script('tfp-dashboard-week-homework', TFP_DASH_URL . 'assets/js/week-homework.js', ['tfp-dashboard-week'], TFP_DASH_VERSION, true);
-        wp_enqueue_script('tfp-dashboard-week-quiz', TFP_DASH_URL . 'assets/js/week-quiz.js', ['tfp-dashboard-week'], TFP_DASH_VERSION, true);
+                $week_css_path = __DIR__ . '/assets/css/week.css';
+        $week_css_version = file_exists($week_css_path) ? (string) filemtime($week_css_path) : TFP_DASH_VERSION;
+        wp_enqueue_style('tfp-dashboard-week', TFP_DASH_URL . 'assets/css/week.css', ['tfp-dashboard-components', 'tfp-dashboard-forms'], $week_css_version);
+        $week_quiz_css_path = __DIR__ . '/assets/css/week-quiz.css';
+        $week_quiz_css_version = file_exists($week_quiz_css_path) ? (string) filemtime($week_quiz_css_path) : TFP_DASH_VERSION;
+        wp_enqueue_style('tfp-dashboard-week-quiz', TFP_DASH_URL . 'assets/css/week-quiz.css', ['tfp-dashboard-week'], $week_quiz_css_version);
+        wp_enqueue_script('tfp-bunny-playerjs', 'https://assets.mediadelivery.net/playerjs/playerjs-latest.min.js', [], null, true);
+        wp_enqueue_script('tfp-dashboard-week', TFP_DASH_URL . 'assets/js/week.js', ['tfp-bunny-playerjs'], TFP_DASH_VERSION, true);
+        wp_enqueue_script('tfp-dashboard-week-homework', TFP_DASH_URL . 'assets/js/week-homework.js', ['tfp-dashboard-week'], filemtime(__DIR__ . '/assets/js/week-homework.js'), true);
+        $week_quiz_js_path = __DIR__ . '/assets/js/week-quiz.js';
+        $week_quiz_js_version = file_exists($week_quiz_js_path) ? (string) filemtime($week_quiz_js_path) : TFP_DASH_VERSION;
+        wp_enqueue_script('tfp-dashboard-week-quiz', TFP_DASH_URL . 'assets/js/week-quiz.js', ['tfp-dashboard-week'], $week_quiz_js_version, true);
         wp_enqueue_style('tfp-dashboard-week-test', TFP_DASH_URL . 'assets/css/week-test.css', ['tfp-dashboard-week-quiz'], TFP_DASH_VERSION);
         wp_enqueue_script('tfp-dashboard-week-test', TFP_DASH_URL . 'assets/js/week-test.js', ['tfp-dashboard-week'], TFP_DASH_VERSION, true);
         wp_enqueue_script('tfp-dashboard-week-notes', TFP_DASH_URL . 'assets/js/week-notes.js', ['tfp-dashboard-week'], TFP_DASH_VERSION, true);
@@ -358,7 +400,7 @@ add_action('wp_enqueue_scripts', function () {
     }
 
     if ($template === 'tfp-dashboard-program') {
-        wp_enqueue_style('tfp-checkout', TFP_DASH_URL . 'assets/css/checkout.css', ['tfp-dashboard-components'], TFP_DASH_VERSION);
+        wp_enqueue_style('tfp-checkout', TFP_DASH_URL . 'assets/css/checkout.css', ['tfp-dashboard-components'], filemtime(TFP_DASH_PATH . 'assets/css/checkout.css'));
         wp_enqueue_style('tfp-course-checkout', TFP_DASH_URL . 'assets/css/course-checkout.css', ['tfp-checkout'], TFP_DASH_VERSION);
         wp_enqueue_style('tfp-dashboard-program', TFP_DASH_URL . 'assets/css/program.css', ['tfp-course-checkout'], TFP_DASH_VERSION);
         wp_enqueue_style('tfp-dashboard-program-course-detail', TFP_DASH_URL . 'assets/css/program-course-detail.css', ['tfp-dashboard-program'], TFP_DASH_VERSION);

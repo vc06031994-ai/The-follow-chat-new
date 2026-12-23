@@ -103,12 +103,16 @@ function tfp_course_render_checkout_modal($state = null)
     $course_agreement = function_exists('tfp_course_purchase_agreement_content')
         ? tfp_course_purchase_agreement_content('course_agreement')
         : ['title' => __('Course Agreement', 'tfp-dashboard'), 'body' => __('Agreement content is not available yet.', 'tfp-dashboard')];
+    $agreements_enabled = function_exists('tfp_course_purchase_agreements_enabled') && tfp_course_purchase_agreements_enabled();
+    $agreements_configured = $agreements_enabled && !empty(trim((string) ($nda_agreement['body'] ?? ''))) && !empty(trim((string) ($course_agreement['body'] ?? '')));
 
-    $steps = [
-        'agreements' => __('Agreements', 'tfp-dashboard'),
-        'contact' => __('Contact', 'tfp-dashboard'),
-        'payment' => __('Payment', 'tfp-dashboard'),
-    ];
+    $steps = [];
+    if ($agreements_enabled) {
+        $steps['agreements'] = __('Agreements', 'tfp-dashboard');
+    }
+    $steps['contact'] = __('Contact', 'tfp-dashboard');
+    $steps['payment'] = __('Payment', 'tfp-dashboard');
+    $first_step = $agreements_enabled ? 'agreements' : 'contact';
     $step_titles = [
         'agreements' => __('Required Agreements', 'tfp-dashboard'),
         'contact' => __('Contact Information', 'tfp-dashboard'),
@@ -198,7 +202,7 @@ function tfp_course_render_checkout_modal($state = null)
                         </div>
 
                         <button type="button" class="tfp-dash-btn tfp-dash-btn--primary tfp-course-review-continue">
-                            <?php esc_html_e('Continue to Payment', 'tfp-dashboard'); ?>
+                            <?php echo esc_html($agreements_enabled ? __('Continue to Payment', 'tfp-dashboard') : __('Continue to Contact', 'tfp-dashboard')); ?>
                             <svg width="7" height="10" viewBox="0 0 5 8" fill="none" aria-hidden="true"><path d="M0.06 0.94L3.113 4L0.06 7.06L1 8L5 4L1 0L0.06 0.94Z" fill="currentColor"/></svg>
                         </button>
                     </aside>
@@ -220,12 +224,13 @@ function tfp_course_render_checkout_modal($state = null)
                 </div>
 
                 <div class="tfp-checkout-title-header">
-                    <h1 class="tfp-checkout-page-title" id="tfp-course-checkout-title"><?php echo esc_html($step_titles['agreements']); ?></h1>
-                    <p class="tfp-checkout-subtitle"><?php echo esc_html($step_subtitles['agreements']); ?></p>
+                    <h1 class="tfp-checkout-page-title" id="tfp-course-checkout-title"><?php echo esc_html($step_titles[$first_step]); ?></h1>
+                    <p class="tfp-checkout-subtitle"><?php echo esc_html($step_subtitles[$first_step]); ?></p>
                 </div>
 
                 <div class="tfp-checkout-layout">
                     <div class="tfp-checkout-main-column">
+                        <?php if ($agreements_enabled) : ?>
                         <div class="tfp-checkout-panel tfp-course-agreements-panel" data-step="agreements">
                             <div class="tfp-course-step-header"><?php esc_html_e('Step 1 of 3', 'tfp-dashboard'); ?></div>
                             <div class="tfp-course-step-subheader"><?php esc_html_e('Required Agreements', 'tfp-dashboard'); ?></div>
@@ -234,15 +239,15 @@ function tfp_course_render_checkout_modal($state = null)
                                 <div class="tfp-course-agreement-card" data-agreement-key="nda">
                                     <div class="tfp-course-agreement-card__copy">
                                         <h4><?php echo esc_html($nda_agreement['title']); ?></h4>
-                                        <div class="tfp-course-agreement-content"><?php echo wpautop(esc_html($nda_agreement['body'])); ?></div>
+                                        <div class="tfp-course-agreement-content"><?php echo $agreements_configured ? wpautop(esc_html($nda_agreement['body'])) : esc_html__('Agreement content will appear here once the administrator has configured the approved text.', 'tfp-dashboard'); ?></div>
                                     </div>
                                     <div class="tfp-course-agreement-card__action">
                                         <label for="tfp-course-agreement-signature-nda">
                                             <span><?php esc_html_e('Full name / signature', 'tfp-dashboard'); ?></span>
                                         </label>
                                         <div class="tfp-course-agreement-input-row">
-                                            <input id="tfp-course-agreement-signature-nda" type="text" class="tfp-course-agreement-signature" data-agreement-signature="nda" autocomplete="name" placeholder="<?php esc_attr_e('Your full name', 'tfp-dashboard'); ?>">
-                                            <button type="button" class="tfp-dash-btn tfp-dash-btn--primary tfp-course-sign-agreement" data-agreement-sign="nda"><?php esc_html_e('Sign NDA', 'tfp-dashboard'); ?></button>
+                                            <input id="tfp-course-agreement-signature-nda" type="text" class="tfp-course-agreement-signature" data-agreement-signature="nda" autocomplete="name" placeholder="<?php esc_attr_e('Your full name', 'tfp-dashboard'); ?>" <?php disabled(!$agreements_configured); ?>>
+                                            <button type="button" class="tfp-dash-btn tfp-dash-btn--primary tfp-course-sign-agreement" data-agreement-sign="nda" <?php disabled(!$agreements_configured); ?>><?php esc_html_e('Sign NDA', 'tfp-dashboard'); ?></button>
                                         </div>
                                         <span class="tfp-course-agreement-status" data-agreement-status="nda" aria-live="polite"></span>
                                     </div>
@@ -250,15 +255,15 @@ function tfp_course_render_checkout_modal($state = null)
                                 <div class="tfp-course-agreement-card" data-agreement-key="course_agreement">
                                     <div class="tfp-course-agreement-card__copy">
                                         <h4><?php echo esc_html($course_agreement['title']); ?></h4>
-                                        <div class="tfp-course-agreement-content"><?php echo wpautop(esc_html($course_agreement['body'])); ?></div>
+                                        <div class="tfp-course-agreement-content"><?php echo $agreements_configured ? wpautop(esc_html($course_agreement['body'])) : esc_html__('Agreement content will appear here once the administrator has configured the approved text.', 'tfp-dashboard'); ?></div>
                                     </div>
                                     <div class="tfp-course-agreement-card__action">
                                         <label for="tfp-course-agreement-signature-course">
                                             <span><?php esc_html_e('Full name / signature', 'tfp-dashboard'); ?></span>
                                         </label>
                                         <div class="tfp-course-agreement-input-row">
-                                            <input id="tfp-course-agreement-signature-course" type="text" class="tfp-course-agreement-signature" data-agreement-signature="course_agreement" autocomplete="name" placeholder="<?php esc_attr_e('Your full name', 'tfp-dashboard'); ?>">
-                                            <button type="button" class="tfp-dash-btn tfp-dash-btn--primary tfp-course-sign-agreement" data-agreement-sign="course_agreement"><?php esc_html_e('Sign Course Agreement', 'tfp-dashboard'); ?></button>
+                                            <input id="tfp-course-agreement-signature-course" type="text" class="tfp-course-agreement-signature" data-agreement-signature="course_agreement" autocomplete="name" placeholder="<?php esc_attr_e('Your full name', 'tfp-dashboard'); ?>" <?php disabled(!$agreements_configured); ?>>
+                                            <button type="button" class="tfp-dash-btn tfp-dash-btn--primary tfp-course-sign-agreement" data-agreement-sign="course_agreement" <?php disabled(!$agreements_configured); ?>><?php esc_html_e('Sign Course Agreement', 'tfp-dashboard'); ?></button>
                                         </div>
                                         <span class="tfp-course-agreement-status" data-agreement-status="course_agreement" aria-live="polite"></span>
                                     </div>
@@ -270,9 +275,10 @@ function tfp_course_render_checkout_modal($state = null)
                                 <button type="button" class="tfp-dash-btn tfp-dash-btn--primary tfp-course-continue-agreements" disabled><?php esc_html_e('Continue to Contact', 'tfp-dashboard'); ?></button>
                             </div>
                         </div>
+                        <?php endif; ?>
                         <?php
-                        tfp_course_render_contact_panel($data);
-                        tfp_course_render_payment_panel();
+                        tfp_course_render_contact_panel($data, $agreements_enabled);
+                        tfp_course_render_payment_panel($agreements_enabled);
                         ?>
                     </div>
                     <div class="tfp-checkout-sidebar-column">
@@ -290,12 +296,12 @@ function tfp_course_render_checkout_modal($state = null)
  * reads them for billing details. A program (course) is not a physical product,
  * so there is NO shipping address section here.
  */
-function tfp_course_render_contact_panel($data)
+function tfp_course_render_contact_panel($data, $agreements_enabled = true)
 {
     ?>
     <div class="tfp-checkout-panel tfp-contact-panel" data-step="contact" style="display:flex; flex-direction:column; gap:24px;">
         <div class="tfp-checkout-step-shell" style="display:block;">
-            <div class="tfp-course-step-header"><?php esc_html_e('Step 2 of 3', 'tfp-dashboard'); ?></div>
+            <div class="tfp-course-step-header"><?php echo esc_html($agreements_enabled ? __('Step 2 of 3', 'tfp-dashboard') : __('Step 1 of 2', 'tfp-dashboard')); ?></div>
             <div class="tfp-course-step-subheader"><?php esc_html_e('Contact Information', 'tfp-dashboard'); ?></div>
 
             <div class="tfp-checkout-section-block">
@@ -347,11 +353,11 @@ function tfp_course_render_contact_panel($data)
  * Methods: Credit/Debit + Apple Pay + Google Pay (shared Stripe layer) and
  * PayPal (shared checkout-paypal.js) — identical to the book checkout.
  */
-function tfp_course_render_payment_panel()
+function tfp_course_render_payment_panel($agreements_enabled = true)
 {
     ?>
     <div class="tfp-checkout-panel tfp-checkout-step-shell" data-step="payment" style="display:none;">
-        <div class="tfp-course-step-header"><?php esc_html_e('Step 3 of 3', 'tfp-dashboard'); ?></div>
+        <div class="tfp-course-step-header"><?php echo esc_html($agreements_enabled ? __('Step 3 of 3', 'tfp-dashboard') : __('Step 2 of 2', 'tfp-dashboard')); ?></div>
         <div class="tfp-course-step-subheader"><?php esc_html_e('Payment Details', 'tfp-dashboard'); ?></div>
         <h6 class="tfp-course-pay-heading"><?php esc_html_e('Choose a Payment Method', 'tfp-dashboard'); ?></h6>
 

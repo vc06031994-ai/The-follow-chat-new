@@ -81,8 +81,13 @@ function tfp_dashboard_render_week_quiz_tab($week, $user_id)
     $test_unlocked = $has_result || $quiz_step_complete;
     $graded_at     = $has_result && !empty($result['graded_at']) ? $result['graded_at'] : '';
 
+    // Suggested Review links can open the answer-review panel directly.
+    $open_review = $has_result && isset($_GET['review']) && sanitize_key(wp_unslash($_GET['review'])) === 'answers';
+
     // Initial state for the JS engine.
-    if ($has_result) {
+    if ($open_review) {
+        $initial_state = 'state-review';
+    } elseif ($has_result) {
         $initial_state = 'state-result';
     } else {
         // Always show the screenshot-style entry screen when the quiz page is
@@ -206,7 +211,7 @@ function tfp_dashboard_render_week_quiz_tab($week, $user_id)
 
                     <div class="tfp-quiz-result__actions">
                         <button type="button" class="tfp-dash-btn tfp-dash-btn--primary tfp-quiz-review-answers-btn"><?php esc_html_e('Review Answers', 'tfp-dashboard'); ?></button>
-                        <a href="<?php echo esc_url($test_url); ?>" class="tfp-dash-btn tfp-reded-btn<?php echo $test_unlocked ? '' : ' is-disabled'; ?>" aria-disabled="<?php echo $test_unlocked ? 'false' : 'true'; ?>"<?php echo $test_unlocked ? '' : ' tabindex="-1"'; ?>><?php esc_html_e('Continue to Test', 'tfp-dashboard'); ?></a>
+                        <a href="<?php echo esc_url($test_url); ?>" class="tfp-dash-btn tfp-reded-btn<?php echo $test_unlocked ? '' : ' is-disabled'; ?>" aria-disabled="<?php echo $test_unlocked ? 'false' : 'true'; ?>"<?php echo $test_unlocked ? '' : ' tabindex="-1"'; ?>><?php esc_html_e('Continue to Test', 'tfp-dashboard'); ?> <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M4.5 2.5L8.5 6L4.5 9.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
                         <?php if ($retake_ok) : ?>
                             <button type="button" class="tfp-dash-btn tfp-reded-btn tfp-quiz-retake-btn"><?php esc_html_e('Retake Quiz', 'tfp-dashboard'); ?></button>
                         <?php endif; ?>
@@ -216,58 +221,55 @@ function tfp_dashboard_render_week_quiz_tab($week, $user_id)
         </div>
 
         <!-- ============================= STATE 4: REVIEW ============================= -->
-        <div class="tfp-quiz-panel tfp-quiz-state-review" hidden>
+        <div class="tfp-quiz-panel tfp-quiz-state-review" <?php echo ($initial_state === 'state-review') ? '' : 'hidden'; ?>>
             <?php if ($has_result && !empty($result['results'])) : ?>
-                <h2 class="tfp-quiz-title"><?php esc_html_e('Review Answers:', 'tfp-dashboard'); ?></h2>
-
-                <div class="tfp-quiz-card tfp-quiz-review-list">
-                    <?php foreach ($result['results'] as $index => $r) :
-                        $is_correct   = !empty($r['is_correct']);
-                        $selected     = isset($r['selected_index']) ? (int) $r['selected_index'] : null;
-                        $correct_idx  = isset($r['correct_index']) ? (int) $r['correct_index'] : null;
-                        $options      = !empty($r['options']) && is_array($r['options']) ? $r['options'] : [];
-                        $selected_txt = ($selected !== null && isset($options[$selected])) ? $options[$selected] : '—';
-                        $correct_txt  = ($correct_idx !== null && isset($options[$correct_idx])) ? $options[$correct_idx] : '—';
-                        $is_first     = ($index === 0);
-                        $is_last      = ($index === count($result['results']) - 1);
+                <div class="tfp-week__meeting-review tfp-quiz-review-layout">
+                    <div class="tfp-week__meeting-question-rail tfp-quiz-review-rail" aria-label="<?php esc_attr_e('Quiz answers', 'tfp-dashboard'); ?>">
+                        <?php foreach ($result['results'] as $index => $r) : ?>
+                            <button type="button" class="tfp-hw-rail-btn tfp-quiz-review-rail-btn <?php echo $index === 0 ? 'is-active' : ''; ?>" data-review-index="<?php echo esc_attr($index); ?>" aria-label="<?php echo esc_attr(sprintf(__('Question %d', 'tfp-dashboard'), $index + 1)); ?>"><?php echo esc_html($index + 1); ?></button>
+                        <?php endforeach; ?>
+                    </div>
+                    <div class="tfp-week__meeting-review-main tfp-quiz-review-main">
+                        <?php foreach ($result['results'] as $index => $r) :
+                            $is_correct = !empty($r['is_correct']);
+                            $selected = isset($r['selected_index']) ? (int) $r['selected_index'] : null;
+                            $correct_idx = isset($r['correct_index']) ? (int) $r['correct_index'] : null;
+                            $options = !empty($r['options']) && is_array($r['options']) ? $r['options'] : [];
+                            $selected_txt = ($selected !== null && isset($options[$selected])) ? $options[$selected] : '—';
+                            $correct_txt = ($correct_idx !== null && isset($options[$correct_idx])) ? $options[$correct_idx] : '—';
+                            $is_first = ($index === 0);
+                            $is_last = ($index === count($result['results']) - 1);
+                            $status_class = $is_correct ? 'is-correct' : 'is-incorrect';
                         ?>
-                        <div class="tfp-quiz-review-item" data-index="<?php echo esc_attr($index); ?>" <?php echo $is_first ? '' : 'hidden'; ?>>
-                            <div class="tfp-quiz-review-q">
-                                <?php printf(esc_html__('Q%d. %s', 'tfp-dashboard'), $index + 1, esc_html($r['prompt'])); ?>
-                            </div>
-
-                            <p class="tfp-quiz-review-your tfp-quiz-review-your--<?php echo $is_correct ? 'correct' : 'incorrect'; ?>">
-                                <?php esc_html_e('Your Answer:', 'tfp-dashboard'); ?> <?php echo esc_html($selected_txt); ?>
-                                <?php echo $is_correct ? esc_html__('(Correct)', 'tfp-dashboard') : esc_html__('(Incorrect)', 'tfp-dashboard'); ?>
-                            </p>
-
-                            <p class="tfp-quiz-review-correct">
-                                <?php esc_html_e('Correct Answer:', 'tfp-dashboard'); ?> <?php echo esc_html($correct_txt); ?>
-                            </p>
-
-                            <?php if (!empty($r['explanation'])) : ?>
-                                <div class="tfp-quiz-review-explanation">
-                                    <h5><?php esc_html_e('Explanation:', 'tfp-dashboard'); ?></h5>
-                                    <p><?php echo esc_html($r['explanation']); ?></p>
+                            <div class="tfp-quiz-review-item tfp-week__meeting-homework-panel <?php echo $is_first ? 'is-active' : ''; ?>" data-index="<?php echo esc_attr($index); ?>" <?php echo $is_first ? '' : 'hidden'; ?>>
+                                <h3 class="tfp-week__meeting-review-question"><?php printf(esc_html__('Q%d. %s', 'tfp-dashboard'), $index + 1, esc_html($r['prompt'])); ?></h3>
+                                <div class="tfp-quiz-review-content-card">
+                                    <p class="tfp-quiz-review-your-answer <?php echo esc_attr($status_class); ?>">
+                                        <strong><?php esc_html_e('Your Answer:', 'tfp-dashboard'); ?></strong>
+                                        <?php echo esc_html($selected_txt); ?>
+                                        <span><?php echo $is_correct ? esc_html__('(Correct)', 'tfp-dashboard') : esc_html__('(Incorrect)', 'tfp-dashboard'); ?></span>
+                                    </p>
+                                    <p class="tfp-quiz-review-correct-answer">
+                                        <strong><?php esc_html_e('Correct Answer:', 'tfp-dashboard'); ?></strong>
+                                        <?php echo esc_html($correct_txt); ?>
+                                    </p>
+                                    <div class="tfp-quiz-review-explanation">
+                                        <h4><?php esc_html_e('Explanation:', 'tfp-dashboard'); ?></h4>
+                                        <?php if (!empty($r['explanation'])) : ?>
+                                            <?php echo wp_kses_post(wpautop($r['explanation'])); ?>
+                                        <?php endif; ?>
+                                    </div>
                                 </div>
-                            <?php endif; ?>
-
-                            <div class="tfp-quiz-nav tfp-quiz-review-nav">
-                                <?php if (!$is_first) : ?>
-                                    <button type="button" class="tfp-dash-btn tfp-dash-btn--primary tfp-quiz-review-prev" data-target="<?php echo esc_attr($result['results'][$index - 1]['id']); ?>"><?php esc_html_e('Previous Answer', 'tfp-dashboard'); ?></button>
-                                <?php endif; ?>
-
-                                <?php if (!$is_last) : ?>
-                                    <button type="button" class="tfp-dash-btn tfp-reded-btn tfp-quiz-review-next" data-target="<?php echo esc_attr($result['results'][$index + 1]['id']); ?>"><?php esc_html_e('Next Answer', 'tfp-dashboard'); ?></button>
-                                <?php else : ?>
-                                    <button type="button" class="tfp-dash-btn tfp-reded-btn tfp-quiz-review-result-btn"><?php esc_html_e('Show Result', 'tfp-dashboard'); ?></button>
-                                    <?php if ($retake_ok) : ?>
-                                        <button type="button" class="tfp-dash-btn tfp-reded-btn tfp-quiz-retake-btn"><?php esc_html_e('Retake Quiz', 'tfp-dashboard'); ?></button>
+                                <div class="tfp-week__meeting-review-actions">
+                                    <?php if (!$is_first) : ?><button type="button" class="tfp-dash-btn tfp-dash-btn--secondary tfp-quiz-review-prev"><?php esc_html_e('Previous Answer', 'tfp-dashboard'); ?></button><?php endif; ?>
+                                    <?php if (!$is_last) : ?><button type="button" class="tfp-dash-btn tfp-reded-btn tfp-quiz-review-next"><?php esc_html_e('Next Answer', 'tfp-dashboard'); ?></button><?php else : ?>
+                                        <button type="button" class="tfp-dash-btn tfp-reded-btn tfp-quiz-review-result-btn"><?php esc_html_e('Show Result', 'tfp-dashboard'); ?></button>
+                                        <?php if ($retake_ok) : ?><button type="button" class="tfp-dash-btn tfp-reded-btn tfp-quiz-retake-btn"><?php esc_html_e('Retake Quiz', 'tfp-dashboard'); ?></button><?php endif; ?>
                                     <?php endif; ?>
-                                <?php endif; ?>
+                                </div>
                             </div>
-                        </div>
-                    <?php endforeach; ?>
+                        <?php endforeach; ?>
+                    </div>
                 </div>
             <?php endif; ?>
         </div>
@@ -276,7 +278,7 @@ function tfp_dashboard_render_week_quiz_tab($week, $user_id)
     <!-- Keep this footer outside the centered 803px quiz content column. -->
     <div class="tfp-quiz-back" <?php echo ($initial_state === 'state-start') ? '' : 'hidden'; ?>>
         <a href="<?php echo esc_url($homework_url); ?>" class="tfp-dash-btn tfp-dash-btn--primary tfp-quiz-back-link">
-            <svg xmlns="http://www.w3.org/2000/svg" width="5" height="8" viewBox="0 0 5 8" fill="none" aria-hidden="true"><path d="M4.93994 0.94L1.88661 4L4.93994 7.06L3.99994 8L-5.88141e-05 4L3.99994 -4.10887e-08L4.93994 0.94Z" fill="currentColor"/></svg>
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M7.5 2.5L3.5 6L7.5 9.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <?php esc_html_e('Back to Homework', 'tfp-dashboard'); ?>
         </a>
     </div>

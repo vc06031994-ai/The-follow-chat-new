@@ -28,15 +28,9 @@ function tfp_program_start_ts($state)
         }
     }
 
-    if (!empty($state['cohort_id'])) {
-        $cohort_post = get_post($state['cohort_id']);
-        if ($cohort_post && !empty($cohort_post->post_date)) {
-            $ts = strtotime($cohort_post->post_date);
-            if ($ts) {
-                return $ts;
-            }
-        }
-    }
+    // Do not infer a cohort start date from the post creation date.
+    // Pacing and overdue labels are valid only when an explicit cohort start date is configured.
+
 
     return 0;
 }
@@ -90,7 +84,30 @@ function tfp_program_overdue_weeks($user_id, $course_id, $state)
 
     $calendar_week = ($start_ts > 0) ? tfp_program_calendar_week($start_ts, count($weeks)) : 0;
 
+    // A week cannot become overdue before the student reaches it in the
+    // sequential course journey. Only the first incomplete week and earlier
+    // weeks are eligible; future locked weeks must never appear as past due.
+    $current_week = function_exists('tfp_ld_get_current_week')
+        ? tfp_ld_get_current_week($user_id, $course_id)
+        : null;
+    if (!$current_week) {
+        return [];
+    }
+    $current_week_index = null;
+    foreach ($weeks as $week_index => $week_item) {
+        if ((int) $week_item->ID === (int) $current_week->ID) {
+            $current_week_index = (int) $week_index;
+            break;
+        }
+    }
+    if ($current_week_index === null) {
+        return [];
+    }
+
     foreach ($weeks as $index => $week) {
+        if ((int) $index > $current_week_index) {
+            continue;
+        }
         $due_ts = $start_ts > 0 ? tfp_program_week_due_ts($start_ts, $index) : 0;
 
         $is_past = false;
@@ -170,44 +187,43 @@ function tfp_program_get_pending_tasks($user_id, $course_id, $state)
 
     $overdue_weeks = tfp_program_overdue_weeks($user_id, $course_id, $state);
 
-    // 1. Overdue Homework Tasks
-    foreach ($overdue_weeks as $item) {
+    // The first overdue task is displayed in the dedicated PAST DUE card.
+    // Keep any additional overdue weeks in Pending Tasks, without duplicating the first item.
+    foreach ($overdue_weeks as $overdue_index => $item) {
+        if ($overdue_index === 0) { continue; }
         $w = $item['week'];
         $idx = (int) $item['index'];
         $due = date_i18n(get_option('date_format'), $item['due_ts']);
-        $url = add_query_arg(['lesson_id' => $w->ID, 'tab' => 'homework'], $week_url);
-
-        $tasks[] = [
+        $url = add_query_arg(array('lesson_id' => $w->ID, 'tab' => 'homework'), $week_url);
+        $tasks[] = array(
             'id' => 'overdue_hw_' . $w->ID,
             'title' => sprintf(__('Overdue, Week %d Homework', 'tfp-dashboard'), $idx + 1),
             'meta' => $cohort_name ? sprintf(__('%s · Due %s', 'tfp-dashboard'), $cohort_name, $due) : sprintf(__('Due %s', 'tfp-dashboard'), $due),
-            'btn_text' => __('Review', 'tfp-dashboard'),
+            'btn_text' => __('Complete', 'tfp-dashboard'),
             'btn_type' => 'teal',
             'url' => $url,
             'is_overdue' => true,
-            'type' => 'overdue',
-        ];
+            'type' => 'homework',
+        );
     }
 
-    // Determine current week
-    $start_ts = tfp_program_start_ts($state);
+    // Current actionable week follows completion progress.
     $total_weeks = count($weeks);
-    $current_week_num = function_exists('tfp_program_calendar_week') ? tfp_program_calendar_week($start_ts, $total_weeks) : 0;
-    if ($current_week_num <= 0) {
-        $cw = function_exists('tfp_ld_get_current_week') ? tfp_ld_get_current_week($user_id, $course_id) : null;
-        if ($cw) {
-            foreach ($weeks as $i => $w) {
-                if ($w->ID === $cw->ID) {
-                    $current_week_num = $i + 1;
-                    break;
-                }
+    $current_week_num = 0;
+    $current_week = function_exists('tfp_ld_get_current_week') ? tfp_ld_get_current_week($user_id, $course_id) : null;
+    if ($current_week) {
+        foreach ($weeks as $i => $week_item) {
+            if ((int) $week_item->ID === (int) $current_week->ID) {
+                $current_week_num = $i + 1;
+                break;
             }
         }
-        if ($current_week_num <= 0) {
-            $current_week_num = 1;
-        }
     }
-
+    if ($current_week_num <= 0) {
+        $journey = function_exists('tfp_ld_get_journey_progress') ? tfp_ld_get_journey_progress($user_id, $course_id) : array('completed' => 0);
+        $completed_count = isset($journey['completed']) ? (int) $journey['completed'] : 0;
+        $current_week_num = min($total_weeks, max(1, $completed_count + 1));
+    }
     $max_check_week = min($total_weeks, max(1, $current_week_num));
 
     // 2. Check previous and current weeks for failed tests, quizzes, attendance, notes
@@ -235,12 +251,12 @@ function tfp_program_get_pending_tasks($user_id, $course_id, $state)
         // Quizzes needing retake
         if (function_exists('tfp_week_get_quiz_result')) {
             $quiz_result = tfp_week_get_quiz_result($user_id, $week->ID);
-            if ($quiz_result && empty($quiz_result['passed'])) {
+            if ($quiz_result && empty($quiz_result['passed']) && function_exists('tfp_week_can_retake_quiz') && tfp_week_can_retake_quiz($user_id, $week->ID)) {
                 $tasks[] = [
                     'id' => 'quiz_retake_' . $week->ID,
-                    'title' => sprintf(__('Unlock retake – Quiz – Week %d', 'tfp-dashboard'), $week_num),
+                    'title' => sprintf(__('Retake Quiz – Week %d', 'tfp-dashboard'), $week_num),
                     'meta' => $cohort_name ?: $week->post_title,
-                    'btn_text' => __('Update', 'tfp-dashboard'),
+                    'btn_text' => __('Retake', 'tfp-dashboard'),
                     'btn_type' => 'gray',
                     'url' => add_query_arg(['lesson_id' => $week->ID, 'tab' => 'quiz'], $week_url),
                     'is_overdue' => false,
@@ -290,8 +306,12 @@ function tfp_program_get_pending_tasks($user_id, $course_id, $state)
             }
         }
 
-        // Homework: show until the current week's homework has been submitted.
-        if (empty($cur_progress['homework'])) {
+        // Homework: do not duplicate a week already shown in the PAST DUE card.
+        $current_week_is_overdue = false;
+        foreach ($overdue_weeks as $overdue_item) {
+            if ((int) $overdue_item['week']->ID === (int) $cur_week->ID) { $current_week_is_overdue = true; break; }
+        }
+        if (empty($cur_progress['homework']) && !$current_week_is_overdue) {
             $tasks[] = [
                 'id' => 'current_hw_' . $cur_week->ID,
                 'title' => sprintf(__('Week %d Homework', 'tfp-dashboard'), $current_week_num),

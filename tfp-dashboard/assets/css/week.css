@@ -218,6 +218,14 @@
     width: 100%;
 }
 
+.tfp-week__video-frame {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border: 0;
+    background: #000;
+}
+
 .tfp-week__video-missing {
     padding: 60px 20px;
     text-align: center;
@@ -1046,18 +1054,33 @@
     line-height: 130%;
 }
 
-.tfp-week__meeting-progress-top span,
-.tfp-week__meeting-status {
+/* Meeting status chips — explicit status-based colors */
+body.tfp-dashboard-body .tfp-week__meeting-progress-top span,
+body.tfp-dashboard-body .tfp-week__meeting-status {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
     font-size: 10px;
     font-weight: 500;
     line-height: 130%;
     padding: 6px 14px;
-    border: 1px solid #00666E;
+    border: 1px solid #AEB5B5 !important;
     border-radius: 999px;
-    background: #E1F4F2;
-    white-space: nowrap
+    background: #EEF1F1 !important;
+    color: #4B5563 !important;
+    white-space: nowrap;
 }
-
+body.tfp-dashboard-body .tfp-week__meeting-progress-top span.is-complete,
+body.tfp-dashboard-body .tfp-week__meeting-status.is-complete {
+    border-color: #00666E !important;
+    background: #E4F1F2 !important;
+    color: #00666E !important;
+}
+body.tfp-dashboard-body .tfp-week__meeting-status.is-in-progress {
+    border-color: #00666E !important;
+    background: #E1F4F2 !important;
+    color: #00666E !important;
+}
 .tfp-week__meeting-progress-bar {
     height: 5px;
     background: #e4e7e8;
@@ -1777,9 +1800,9 @@ button.tfp-week__meeting-test-nav-item.is-active,
    ========================================================================= */
 
 .tfp-week__meeting-status.is-in-progress {
-    background: #FDF3D6;
-    border: 1px solid #E5A83B;
-    color: #92400E;
+    background: var(--tfp-dash-attendance-present-bg, #E1F4F2);
+    border: 1px solid var(--tfp-dash-attendance-present-border, #00666E);
+    color: var(--tfp-dash-status-success, #00666E);
 }
 
 .tfp-week__meeting-exercise-article {

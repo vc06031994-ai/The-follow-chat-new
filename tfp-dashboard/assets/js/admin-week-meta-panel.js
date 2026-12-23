@@ -30,7 +30,7 @@
     var TYPE_ORDER = ['multiple_choice', 'written', 'both'];
 
     var FIELDS = [
-        { key: 'tfp_week_video_url', label: __('Video URL', 'tfp-dashboard'), placeholder: 'https://...' },
+        { key: 'tfp_week_video_url', label: __('Bunny Stream URL (Embed or Direct Play)', 'tfp-dashboard'), placeholder: 'https://player.mediadelivery.net/embed/LIBRARY_ID/VIDEO_ID' },
         { key: 'tfp_week_meeting_date', label: __('Meeting Date', 'tfp-dashboard'), placeholder: 'e.g. June 12, 2026' },
         { key: 'tfp_week_meeting_time', label: __('Meeting Time', 'tfp-dashboard'), placeholder: 'e.g. 6:00 PM PT' },
         { key: 'tfp_week_facilitator_name', label: __('Facilitator Name', 'tfp-dashboard'), placeholder: 'e.g. Chris Soloc' },
@@ -245,7 +245,6 @@
         })
     )(function (props) {
         // Debug: ensure this script executed in the block editor.
-        try { console.log('TFP Week Details panel script loaded', props && props.meta ? Object.keys(props.meta) : null); } catch (e) {}
         var meta = props.meta || {};
 
         // Working list of questions (always canonical — this is what persists).

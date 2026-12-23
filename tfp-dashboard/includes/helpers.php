@@ -7,6 +7,57 @@
 
 if (!defined('ABSPATH')) exit;
 
+/**
+ * Normalize a Bunny Stream Embed URL or Direct Play URL to the iframe Embed URL.
+ * Bunny's /play/ endpoint is a standalone video page; embedded lesson playback
+ * must use /embed/. Query parameters are retained when normalizing the path.
+ */
+function tfp_dashboard_bunny_stream_embed_url($url) {
+    $url = esc_url_raw(trim((string) $url));
+    if ($url === '') {
+        return '';
+    }
+
+    $parts = wp_parse_url($url);
+    if (!is_array($parts) || empty($parts['scheme']) || strtolower((string) $parts['scheme']) !== 'https' || empty($parts['host']) || empty($parts['path'])) {
+        return '';
+    }
+
+    $host = strtolower((string) $parts['host']);
+    $allowed_hosts = ['iframe.mediadelivery.net', 'player.mediadelivery.net'];
+    if (!in_array($host, $allowed_hosts, true)) {
+        return '';
+    }
+
+    if (!preg_match('#^/(embed|play)/([0-9]+)/([a-z0-9-]+)/?$#i', (string) $parts['path'], $matches)) {
+        return '';
+    }
+
+    $path = '/embed/' . $matches[2] . '/' . $matches[3];
+    $embed_url = 'https://' . $host . $path;
+    if (isset($parts['query']) && $parts['query'] !== '') {
+        $embed_url .= '?' . $parts['query'];
+    }
+    if (isset($parts['fragment']) && $parts['fragment'] !== '') {
+        $embed_url .= '#' . $parts['fragment'];
+    }
+
+    return esc_url_raw($embed_url);
+}
+
+/**
+ * Detect legacy direct video files so existing MP4/WebM lessons keep working.
+ */
+function tfp_dashboard_is_direct_video_file_url($url) {
+    $parts = wp_parse_url(trim((string) $url));
+    if (!is_array($parts) || empty($parts['scheme']) || !in_array(strtolower($parts['scheme']), ['http', 'https'], true) || empty($parts['path'])) {
+        return false;
+    }
+
+    $extension = strtolower(pathinfo((string) $parts['path'], PATHINFO_EXTENSION));
+    return in_array($extension, ['mp4', 'webm', 'ogv', 'ogg'], true);
+}
+
 function tfp_dashboard_is_facilitator_context()
 {
     if (function_exists('tfp_dashboard_current_template_slug')) {

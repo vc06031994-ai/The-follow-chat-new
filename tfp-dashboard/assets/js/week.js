@@ -21,16 +21,18 @@
         });
 
         var video = document.querySelector('[data-tfp-week-video]');
+        var bunnyFrame = document.querySelector('[data-tfp-week-bunny-video]');
+        var activeVideo = video || bunnyFrame;
         var markedComplete = false;
 
         function markVideoComplete() {
-            if (markedComplete) return;
+            if (markedComplete || !activeVideo) return;
             markedComplete = true;
 
             var body = new URLSearchParams({
                 action: 'tfp_week_mark_step_complete',
                 tfp_week_nonce: tfpWeekSettings.nonce,
-                lesson_id: video.dataset.lessonId,
+                lesson_id: activeVideo.dataset.lessonId,
                 step: 'video',
             });
 
@@ -45,8 +47,7 @@
                         markedComplete = false;
                         return;
                     }
-                    // Simplest reliable way to reflect the newly-unlocked
-                    // Reading tab and updated status badge.
+                    // Reflect the newly unlocked Reading tab and updated status badge.
                     window.location.reload();
                 })
                 .catch(function () {
@@ -54,15 +55,12 @@
                 });
         }
 
-        // Primary signal: video reached the end.
+        // Native direct-file video playback (MP4/WebM) keeps its existing tracking.
         if (video) {
             if (video.dataset.alreadyComplete === '1') {
-                video = null;
+                activeVideo = null;
             } else {
                 video.addEventListener('ended', markVideoComplete);
-
-                // Fallback: some short/looping videos may not fire a clean
-                // "ended" event — treat 95%+ watched as complete too.
                 video.addEventListener('timeupdate', function () {
                     if (video.duration && video.currentTime / video.duration >= 0.95) {
                         markVideoComplete();
@@ -71,9 +69,86 @@
             }
         }
 
+        // Bunny Stream uses its official Player.js API for cross-origin iframe events.
+        if (bunnyFrame) {
+            if (bunnyFrame.dataset.alreadyComplete === '1') {
+                activeVideo = null;
+            } else if (window.playerjs && typeof window.playerjs.Player === 'function') {
+                var bunnyPlayer = new window.playerjs.Player(bunnyFrame);
+
+                bunnyPlayer.on('ended', markVideoComplete);
+                bunnyPlayer.on('timeupdate', function (timingData) {
+                    var data = timingData;
+
+                    if (typeof data === 'string') {
+                        try {
+                            data = JSON.parse(data);
+                        } catch (error) {
+                            data = null;
+                        }
+                    }
+
+                    if (data && data.data && typeof data.data === 'object') {
+                        data = data.data;
+                    }
+
+                    if (!data) return;
+
+                    var seconds = Number(data.seconds);
+                    var duration = Number(data.duration);
+                    if (duration > 0 && seconds / duration >= 0.95) {
+                        markVideoComplete();
+                    }
+                });
+            } else {
+                console.error('Bunny Player.js did not load. Video playback will work, but automatic lesson completion tracking is unavailable.');
+            }
+        }
+
+        // Lesson editor reading fallback (used when no separate Reading Passages are assigned).
+        var lessonReading = document.querySelector('[data-tfp-lesson-reading]');
+        if (lessonReading) {
+            var lessonReadingButton = lessonReading.querySelector('[data-tfp-lesson-reading-complete]');
+            var lessonReadingError = lessonReading.querySelector('.tfp-reading-lesson-error');
+
+            if (lessonReadingButton && lessonReadingButton.disabled !== true) {
+                lessonReadingButton.addEventListener('click', function () {
+                    if (lessonReadingButton.disabled) return;
+
+                    lessonReadingButton.disabled = true;
+                    lessonReadingButton.textContent = 'Saving...';
+                    if (lessonReadingError) lessonReadingError.textContent = '';
+
+                    var body = new URLSearchParams({
+                        action: 'tfp_week_mark_lesson_reading_complete',
+                        tfp_week_nonce: tfpWeekSettings.nonce,
+                        lesson_id: lessonReading.dataset.lessonId
+                    });
+
+                    fetch(tfpWeekSettings.ajaxUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                        body: body.toString()
+                    })
+                        .then(function (res) { return res.json(); })
+                        .then(function (res) {
+                            if (res && res.success) {
+                                window.location.reload();
+                                return;
+                            }
+                            throw new Error(res && res.message ? res.message : 'Unable to save reading progress.');
+                        })
+                        .catch(function (error) {
+                            lessonReadingButton.disabled = false;
+                            lessonReadingButton.textContent = 'Mark Reading Complete';
+                            if (lessonReadingError) lessonReadingError.textContent = error.message || 'A network error occurred.';
+                        });
+                });
+            }
+        }
         // --- Reading Tab Logic ---
         var readingLayout = document.querySelector('.tfp-reading-layout');
-        if (readingLayout) {
+        if (readingLayout && readingLayout.dataset.readingMode !== 'lesson-content') {
             var lessonId = readingLayout.dataset.lessonId;
             var sidebarItems = readingLayout.querySelectorAll('.tfp-reading-item');
             var contentPanels = readingLayout.querySelectorAll('.tfp-reading-content-panel:not(.tfp-reading-all-done)');

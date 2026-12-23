@@ -19,11 +19,30 @@ function tfp_dashboard_render_grades_content()
         ? (int) $state['course_id']
         : (function_exists('tfp_ld_get_program_course_id') ? (int) tfp_ld_get_program_course_id() : 0);
 
+    // Staff can inspect any published course. Students can switch only between
+    // courses in their own LearnDash enrolment list.
+    $is_staff = current_user_can('manage_options') || (function_exists('tfp_dashboard_user_is_staff') && tfp_dashboard_user_is_staff($user_id));
+    $available_grade_courses = [];
+    if ($is_staff) {
+        $available_grade_courses = get_posts(['post_type'=>'sfwd-courses','post_status'=>'publish','numberposts'=>-1,'orderby'=>'title','order'=>'ASC']);
+    } else {
+        $enrolled_course_ids = function_exists('ld_get_mycourses') ? (array) ld_get_mycourses($user_id) : [];
+        if (empty($enrolled_course_ids) && function_exists('learndash_user_get_enrolled_courses')) {
+            $enrolled_course_ids = (array) learndash_user_get_enrolled_courses($user_id);
+        }
+        $enrolled_course_ids = array_values(array_unique(array_filter(array_map('absint', $enrolled_course_ids))));
+        if ($course_id && !in_array($course_id, $enrolled_course_ids, true)) $enrolled_course_ids[] = $course_id;
+        if (!empty($enrolled_course_ids)) {
+            $available_grade_courses = get_posts(['post_type'=>'sfwd-courses','post_status'=>'publish','post__in'=>$enrolled_course_ids,'numberposts'=>-1,'orderby'=>'post__in']);
+        }
+    }
+    $requested_course_id = isset($_GET['course_id']) ? absint($_GET['course_id']) : 0;
+    $available_ids = array_map('intval', wp_list_pluck($available_grade_courses, 'ID'));
+    if ($requested_course_id && in_array($requested_course_id, $available_ids, true)) $course_id = $requested_course_id;
+
     $is_enrolled = $state
         ? ($state['status'] === 'enrolled')
         : (function_exists('tfp_billing_user_has_paid') && tfp_billing_user_has_paid());
-
-    $is_staff = current_user_can('manage_options') || (function_exists('tfp_dashboard_user_is_staff') && tfp_dashboard_user_is_staff($user_id));
 
     if (!$is_enrolled && !$is_staff) {
         tfp_dashboard_render_page_header(
@@ -45,8 +64,13 @@ function tfp_dashboard_render_grades_content()
         return;
     }
 
-    $cohort_name = (!empty($state['cohort']) && !empty($state['cohort']['name'])) ? $state['cohort']['name'] : 'Spring 2026 – Tue A';
-    $cohort_display = '58W: ' . $cohort_name;
+    $course_switched = $requested_course_id && (int) $requested_course_id !== (int) ($state['course_id'] ?? 0);
+    $cohort_name = $course_switched
+        ? ($is_staff ? __('Selected Program', 'tfp-dashboard') : __('My Cohort', 'tfp-dashboard'))
+        : ((!empty($state['cohort']) && !empty($state['cohort']['name'])) ? $state['cohort']['name'] : ($is_staff ? __('All Cohorts', 'tfp-dashboard') : __('My Cohort', 'tfp-dashboard')));
+    $course_week_count = function_exists('tfp_ld_get_weeks') ? count(tfp_ld_get_weeks($course_id)) : 0;
+    $cohort_display = ($course_week_count ? $course_week_count . 'W: ' : '') . $cohort_name;
+    $selected_course_title = $course_id ? get_the_title($course_id) : __('Select a program', 'tfp-dashboard');
 
     $weeks_data = tfp_grades_get_weeks_data($user_id, $course_id);
     $total_weeks = count($weeks_data);
@@ -123,11 +147,18 @@ function tfp_dashboard_render_grades_content()
             <!-- Top Filters -->
             <div class="tfp-grades-filters">
                 <div class="tfp-grades-filter-dropdown">
-                    <select class="tfp-grades-select" id="tfp-grades-program-select"
-                        aria-label="<?php esc_attr_e('Select Program', 'tfp-dashboard'); ?>">
-                        <option value="58-week" selected><?php esc_html_e('58 Week Discipleship', 'tfp-dashboard'); ?>
-                        </option>
-                    </select>
+                    <?php if ($is_staff || count($available_grade_courses) > 1) : ?>
+                        <select class="tfp-grades-select" id="tfp-grades-program-select" aria-label="<?php echo esc_attr($is_staff ? __('Select Program', 'tfp-dashboard') : __('Switch Enrolled Program', 'tfp-dashboard')); ?>">
+                            <?php foreach ($available_grade_courses as $grade_course) : ?>
+                                <?php $grade_course_weeks = function_exists('tfp_ld_get_weeks') ? count(tfp_ld_get_weeks($grade_course->ID)) : 0; ?>
+                                <option value="<?php echo esc_attr($grade_course->ID); ?>" <?php selected((int) $course_id, (int) $grade_course->ID); ?>><?php echo esc_html($grade_course->post_title . ($grade_course_weeks ? ' (' . $grade_course_weeks . ' weeks)' : '')); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    <?php else : ?>
+                        <select class="tfp-grades-select" id="tfp-grades-program-select" aria-label="<?php esc_attr_e('Enrolled Program', 'tfp-dashboard'); ?>" disabled>
+                            <option value="<?php echo esc_attr($course_id); ?>" selected><?php echo esc_html($selected_course_title); ?></option>
+                        </select>
+                    <?php endif; ?>
                     <span class="tfp-grades-select-icon" aria-hidden="true">
                         <svg width="12" height="8" viewBox="0 0 12 8" fill="none">
                             <path d="M1 1.5L6 6.5L11 1.5" stroke="#00666E" stroke-width="1.5" stroke-linecap="round"
@@ -162,7 +193,7 @@ function tfp_dashboard_render_grades_content()
             <!-- Section 1: 58 Week Discipleship Grades Table -->
             <div class="tfp-grades-card">
                 <div class="tfp-padding-box">
-                    <h5 class="tfp-grades-card__title"><?php esc_html_e('58 Week Discipleship Grades', 'tfp-dashboard'); ?>
+                    <h5 class="tfp-grades-card__title"><?php echo esc_html($selected_course_title . ' Grades'); ?>
                     </h5>
                 </div>
                     <div class="tfp-grades-table-wrap tfp-grades-table-scroll">
@@ -448,13 +479,16 @@ function tfp_dashboard_render_grades_content()
                         <h4 class="tfp-suggested-review__heading"><?php esc_html_e('SUGGESTED REVIEW', 'tfp-dashboard'); ?>
                         </h4>
                         <div class="tfp-suggested-review__items" id="tfpSuggestedReviewItems">
-                            <?php foreach ($current_mastery['suggested_review'] as $sr): ?>
-                                <a href="<?php echo esc_url($sr['url']); ?>" class="tfp-suggested-review__item">
-                                    <span class="tfp-suggested-review__icon"
-                                        aria-hidden="true"><?php echo esc_html($sr['icon']); ?></span>
-                                    <span class="tfp-suggested-review__text"><?php echo esc_html($sr['text']); ?></span>
-                                </a>
-                            <?php endforeach; ?>
+                            <?php if (!empty($current_mastery['suggested_review'])) : ?>
+                                <?php foreach ($current_mastery['suggested_review'] as $sr): ?>
+                                    <a href="<?php echo esc_url($sr['url']); ?>" class="tfp-suggested-review__item">
+                                        <span class="tfp-suggested-review__icon" aria-hidden="true"><?php echo esc_html($sr['icon']); ?></span>
+                                        <span class="tfp-suggested-review__text"><?php echo esc_html($sr['text']); ?></span>
+                                    </a>
+                                <?php endforeach; ?>
+                            <?php else : ?>
+                                <p class="tfp-week__meeting-empty"><?php echo esc_html($current_mastery['suggested_review_message']); ?></p>
+                            <?php endif; ?>
                         </div>
                     </div>
                 </div>
@@ -730,9 +764,16 @@ function tfp_grades_get_curriculum_sections($course_id, $user_id)
 
     $weeks_data = tfp_grades_get_weeks_data($user_id, $course_id);
     $sections = [];
+    $total_weeks = count($weeks_data);
+    if ($total_weeks > 0 && $total_weeks <= 12) {
+        foreach ($definitions as $definition_id => &$definition) {
+            $definition['weeks'] = sprintf(__('Week %d', 'tfp-dashboard'), $definition_id);
+        }
+        unset($definition);
+    }
 
     foreach ($definitions as $section_id => $definition) {
-        $range = tfp_grades_section_week_range($section_id);
+        $range = tfp_grades_section_week_range($section_id, $total_weeks);
         $rows = array_values(array_filter($weeks_data, function ($row) use ($range) {
             return $row['num'] >= $range[0] && $row['num'] <= $range[1];
         }));
@@ -761,8 +802,15 @@ function tfp_grades_get_curriculum_sections($course_id, $user_id)
     return $sections;
 }
 
-function tfp_grades_section_week_range($section_id)
+function tfp_grades_section_week_range($section_id, $total_weeks = 58)
 {
+    // The 12-week Foundation course maps one curriculum section to each week.
+    if ((int) $total_weeks > 0 && (int) $total_weeks <= 12) {
+        return ((int) $section_id <= (int) $total_weeks)
+            ? [(int) $section_id, (int) $section_id]
+            : [(int) $total_weeks + 1, (int) $total_weeks + 1];
+    }
+
     $ranges = [
         1 => [1, 3], 2 => [4, 6], 3 => [7, 12], 4 => [13, 18],
         5 => [19, 22], 6 => [23, 29], 7 => [30, 33], 8 => [34, 38],
@@ -848,6 +896,139 @@ function tfp_grades_letter_to_percent($letter)
     return isset($map[$letter]) ? $map[$letter] : null;
 }
 
+/**
+ * Build suggested review actions from the student's actual quiz/test results.
+ *
+ * A score strictly below the configured threshold is considered weak.
+ * Class notes and teaching links are shown only when that week's content exists.
+ */
+function tfp_grades_build_suggested_review($rows, $week_url, $threshold = 70, $user_id = 0)
+{
+    $items = [];
+    $has_scored_assessment = false;
+
+    foreach ((array) $rows as $row) {
+        $lesson_id = !empty($row['lesson_id']) ? (int) $row['lesson_id'] : 0;
+        $week_num  = !empty($row['num']) ? (int) $row['num'] : 0;
+
+        if (!$lesson_id || !$week_num) {
+            continue;
+        }
+
+        // Do not recommend content from a week the student cannot open.
+        if ($user_id && function_exists('tfp_ld_user_can_access_week') && !tfp_ld_user_can_access_week((int) $user_id, $lesson_id)) {
+            continue;
+        }
+
+        $quiz_pct = isset($row['_quiz_pct']) && is_numeric($row['_quiz_pct']) ? (float) $row['_quiz_pct'] : null;
+        $test_pct = isset($row['_test_pct']) && is_numeric($row['_test_pct']) ? (float) $row['_test_pct'] : null;
+
+        if ($quiz_pct !== null || $test_pct !== null) {
+            $has_scored_assessment = true;
+        }
+
+        $weak_quiz = $quiz_pct !== null && $quiz_pct < (float) $threshold;
+        $weak_test = $test_pct !== null && $test_pct < (float) $threshold;
+
+        if (!$weak_quiz && !$weak_test) {
+            continue;
+        }
+
+        // The Notes tab is the existing Meeting → Notes experience. Only link
+        // to it when facilitator/class notes have actually been added.
+        $facilitator_notes = trim((string) get_post_meta($lesson_id, 'tfp_week_meeting_facilitator_notes', true));
+        $facilitator_notes_list = trim((string) get_post_meta($lesson_id, 'tfp_week_meeting_facilitator_notes_list', true));
+        $has_class_notes = ($facilitator_notes !== '' || $facilitator_notes_list !== '');
+        $week_progress = ($user_id && function_exists('tfp_ld_get_week_progress')) ? tfp_ld_get_week_progress((int) $user_id, $lesson_id) : [];
+        $meeting_unlocked = !$user_id || !function_exists('tfp_ld_is_step_unlocked') || tfp_ld_is_step_unlocked($week_progress, 'meeting');
+
+        if ($has_class_notes && $meeting_unlocked) {
+            $reason_parts = [];
+            if ($weak_quiz) $reason_parts[] = sprintf(__('quiz %d%%', 'tfp-dashboard'), (int) round($quiz_pct));
+            if ($weak_test) $reason_parts[] = sprintf(__('test %d%%', 'tfp-dashboard'), (int) round($test_pct));
+
+            $items[] = [
+                'icon' => '📖',
+                'text' => sprintf(
+                    __('Review Week %1$d Class Notes — %2$s below %3$d%%', 'tfp-dashboard'),
+                    $week_num,
+                    implode(__(' and ', 'tfp-dashboard'), $reason_parts),
+                    (int) $threshold
+                ),
+                'url' => add_query_arg([
+                    'lesson_id' => $lesson_id,
+                    'tab' => 'meeting',
+                    'meeting_tab' => 'notes',
+                ], $week_url),
+            ];
+        }
+
+        if ($weak_quiz && !empty($row['_quiz_result'])) {
+            $items[] = [
+                'icon' => '📝',
+                'text' => sprintf(
+                    __('Review Week %1$d Quiz Answers — %2$d%% (below %3$d%% target)', 'tfp-dashboard'),
+                    $week_num,
+                    (int) round($quiz_pct),
+                    (int) $threshold
+                ),
+                'url' => add_query_arg([
+                    'lesson_id' => $lesson_id,
+                    'tab' => 'quiz',
+                    'review' => 'answers',
+                ], $week_url),
+            ];
+        }
+
+        if ($weak_test && !empty($row['_test_result'])) {
+            $items[] = [
+                'icon' => '📝',
+                'text' => sprintf(
+                    __('Review Week %1$d Test Answers — %2$d%% (below %3$d%% target)', 'tfp-dashboard'),
+                    $week_num,
+                    (int) round($test_pct),
+                    (int) $threshold
+                ),
+                'url' => add_query_arg([
+                    'lesson_id' => $lesson_id,
+                    'tab' => 'test',
+                    'review' => 'answers',
+                ], $week_url),
+            ];
+        }
+
+        // Rewatch the actual week's video only when a video URL is configured.
+        $video_url = trim((string) get_post_meta($lesson_id, 'tfp_week_video_url', true));
+        $video_unlocked = !$user_id || !function_exists('tfp_ld_is_step_unlocked') || tfp_ld_is_step_unlocked($week_progress, 'video');
+        if ($video_url !== '' && $video_unlocked) {
+            $items[] = [
+                'icon' => '🎥',
+                'text' => sprintf(
+                    __('Rewatch Week %1$d Teaching — assessment score below %2$d%%', 'tfp-dashboard'),
+                    $week_num,
+                    (int) $threshold
+                ),
+                'url' => add_query_arg([
+                    'lesson_id' => $lesson_id,
+                    'tab' => 'video',
+                ], $week_url),
+            ];
+        }
+    }
+
+    $message = '';
+    if (empty($items)) {
+        $message = $has_scored_assessment
+            ? sprintf(__('No review actions are needed right now. Your graded quiz and test scores are at or above %d%%.', 'tfp-dashboard'), (int) $threshold)
+            : __('Suggested reviews will appear here after a quiz or test has been submitted and graded.', 'tfp-dashboard');
+    }
+
+    return [
+        'items' => $items,
+        'message' => $message,
+        'threshold' => (int) $threshold,
+    ];
+}
 function tfp_grades_get_all_sections_details($user_id, $course_id, $week_url = '#')
 {
     $sections_info = tfp_grades_get_curriculum_sections($course_id, $user_id);
@@ -870,7 +1051,7 @@ function tfp_grades_get_all_sections_details($user_id, $course_id, $week_url = '
     ];
 
     foreach ($sections_info as $section_id => $info) {
-        $range = tfp_grades_section_week_range($section_id);
+        $range = tfp_grades_section_week_range($section_id, count($weeks_data));
         $rows = array_values(array_filter($weeks_data, function ($row) use ($range) {
             return $row['num'] >= $range[0] && $row['num'] <= $range[1];
         }));
@@ -931,15 +1112,12 @@ function tfp_grades_get_all_sections_details($user_id, $course_id, $week_url = '
             ['label' => 'Retention', 'pct' => $retention_pct, 'status' => $retention_pct > 0 ? 'Based on attendance' : 'Pending', 'color_class' => $retention_pct >= 80 ? 'teal' : 'mustard'],
         ];
 
-        $first_week = !empty($rows) ? (int) $rows[0]['num'] : $range[0];
-        $suggested = [
-            ['icon' => '📖', 'text' => sprintf(__('Review Week %d Class Notes', 'tfp-dashboard'), $first_week), 'url' => add_query_arg('lesson_id', $first_week, $week_url)],
-            ['icon' => '📝', 'text' => __('Review weak quiz/test areas', 'tfp-dashboard'), 'url' => add_query_arg(['lesson_id' => $first_week, 'tab' => 'quiz'], $week_url)],
-            ['icon' => '🎥', 'text' => sprintf(__('Rewatch Week %d Teaching', 'tfp-dashboard'), $first_week), 'url' => add_query_arg('lesson_id', $first_week, $week_url)],
-        ];
+        $suggested_review_data = tfp_grades_build_suggested_review($rows, $week_url, 70, $user_id);
+        $suggested = $suggested_review_data['items'];
 
         $data[$section_id] = [
             'id' => $section_id,
+            'total_weeks' => count($weeks_data),
             'title' => $info['title'],
             'crumb_section' => sprintf('Section %d · %s', $section_id, $info['title']),
             'subtitle' => sprintf('%s • Viewing your performance', $info['weeks']),
@@ -957,6 +1135,7 @@ function tfp_grades_get_all_sections_details($user_id, $course_id, $week_url = '
             'know_well' => $know_well,
             'review_concepts' => $review_concepts,
             'suggested_review' => $suggested,
+            'suggested_review_message' => $suggested_review_data['message'],
             'weekly_grades' => $weekly_grades,
             'trends' => $trends,
         ];

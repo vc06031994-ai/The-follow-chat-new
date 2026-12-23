@@ -1,0 +1,2044 @@
+/*
+ * TFP Users area consistency layer.
+ * Scoped only to Users landing, directory, System Health, Activity and User Profile.
+ * Uses the existing dashboard typography, spacing and color tokens.
+ */
+
+/* Shared Users page typography, page headers and content rhythm. */
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view,
+body.tfp-admin-dashboard-view.tfp-admin-users-view,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view,
+body.tfp-admin-dashboard-view.tfp-admin-user-profile-view {
+    color: var(--tfp-dash-text);
+    font-family: var(--tfp-dash-font);
+    -webkit-font-smoothing: antialiased;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-page-header,
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-page-header,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-page-header,
+body.tfp-admin-dashboard-view.tfp-admin-user-profile-view .tfp-admin-page-header {
+    min-height: 104px;
+    gap: var(--tfp-space-5);
+    padding: var(--tfp-space-4) var(--tfp-layout-page-gutter) var(--tfp-space-4);
+    border-bottom: 2px solid var(--tfp-dash-maroon);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-page-header h1,
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-page-header h1,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-page-header h1,
+body.tfp-admin-dashboard-view.tfp-admin-user-profile-view .tfp-admin-page-header h1 {
+    margin: 0 0 8px;
+    color: var(--tfp-dash-text);
+    font-family: var(--tfp-dash-font);
+    font-size: clamp(32px, 2.3vw, 40px);
+    font-weight: 750;
+    line-height: 1.15;
+    letter-spacing: -.5px;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-page-header p,
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-page-header p,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-page-header p,
+body.tfp-admin-dashboard-view.tfp-admin-user-profile-view .tfp-admin-page-header p {
+    margin: 0;
+    color: var(--tfp-dash-text);
+    font-family: var(--tfp-dash-font-alt);
+    font-size: 15px;
+    line-height: 1.5;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-content,
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-users-overview-content,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-users-overview-content,
+body.tfp-admin-dashboard-view.tfp-admin-user-profile-view .tfp-admin-user-profile-content {
+    padding: var(--tfp-space-6) var(--tfp-layout-page-gutter) var(--tfp-layout-content-bottom);
+}
+
+/* Users landing page - metric cards match the main Dashboard metric cards. */
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--tfp-layout-card-gap);
+    width: 100%;
+    margin: 0 0 var(--tfp-space-4);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-stats .tfp-admin-stat-card {
+    display: flex;
+    min-width: 0;
+    min-height: 96px;
+    height: auto;
+    padding: var(--tfp-layout-card-padding) var(--tfp-space-5);
+    flex-direction: column;
+    justify-content: center;
+    border: 1px solid var(--tfp-dash-border);
+    border-radius: var(--tfp-dash-radius);
+    background: var(--tfp-dash-bg-soft);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, .08);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-stats .tfp-admin-stat-card small {
+    color: var(--tfp-dash-text);
+    font-family: var(--tfp-dash-font);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-stats .tfp-admin-stat-value {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin-top: 5px;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-stats .tfp-admin-stat-value strong {
+    color: var(--tfp-dash-text);
+    font-family: var(--tfp-dash-font);
+    font-size: clamp(24px, 1.8vw, 29px);
+    font-weight: 750;
+    line-height: 1.1;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-stats .tfp-admin-stat-card p {
+    margin: 4px 0 0;
+    color: var(--tfp-dash-text);
+    font-family: var(--tfp-dash-font-alt);
+    font-size: 12px;
+    line-height: 1.35;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-stats .tfp-admin-stat-trend {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--tfp-dash-teal);
+    font-family: var(--tfp-dash-font);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-stats .tfp-admin-stat-trend svg {
+    display: block;
+    width: 16px;
+    height: 16px;
+}
+
+/* Three top panels follow the main Dashboard proportions and vertical rhythm. */
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-panels {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, .95fr) minmax(0, .95fr);
+    align-items: stretch;
+    gap: var(--tfp-space-3);
+    width: 100%;
+    margin: 0 0 var(--tfp-space-6);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-panels > .tfp-admin-panel {
+    display: flex;
+    min-width: 0;
+    min-height: 456px;
+    height: 456px;
+    margin: 0;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--tfp-dash-border);
+    border-radius: var(--tfp-dash-radius);
+    background: var(--tfp-dash-bg);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .05);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-panels .tfp-admin-panel-heading {
+    display: flex;
+    min-height: 54px;
+    height: 54px;
+    flex: 0 0 54px;
+    align-items: center;
+    gap: var(--tfp-space-2);
+    padding: 0 var(--tfp-space-5);
+    border-bottom: 1px solid var(--tfp-dash-border);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-panels .tfp-admin-panel-heading h2 {
+    margin: 0;
+    color: var(--tfp-dash-text);
+    font-family: var(--tfp-dash-font);
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-panels .tfp-admin-panel-heading > a {
+    margin-left: auto;
+    color: var(--tfp-dash-teal);
+    font-family: var(--tfp-dash-font);
+    font-size: 12px;
+    font-weight: 650;
+    line-height: 1.3;
+    text-decoration: none;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-panels .tfp-admin-panel-heading > a:hover {
+    color: var(--tfp-dash-teal-dark);
+    text-decoration: underline;
+}
+
+/* Recent User Activity gets its own scroll region; the card height stays steady. */
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-activity {
+    min-height: 0;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-activity .tfp-admin-activity-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    padding: 0 var(--tfp-space-4) var(--tfp-space-3);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--tfp-dash-teal) var(--tfp-dash-bg-soft);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-activity .tfp-admin-activity-list::-webkit-scrollbar {
+    width: 7px;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-activity .tfp-admin-activity-list::-webkit-scrollbar-track {
+    border-radius: 8px;
+    background: var(--tfp-dash-bg-soft);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-activity .tfp-admin-activity-list::-webkit-scrollbar-thumb {
+    border: 1px solid var(--tfp-dash-bg);
+    border-radius: 8px;
+    background: var(--tfp-dash-teal);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-activity .tfp-admin-activity-feed-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: grid;
+    min-height: 36px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, .95fr) 14px;
+    align-items: center;
+    gap: var(--tfp-space-2);
+    padding: 0 var(--tfp-space-2);
+    border-bottom: 1px solid var(--tfp-dash-border);
+    background: var(--tfp-dash-bg);
+    color: var(--tfp-dash-text);
+    font-family: var(--tfp-dash-font);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-activity .tfp-admin-activity-row,
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-activity .tfp-admin-activity-row.tfp-admin-users-activity-event-row {
+    display: grid;
+    min-height: 42px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, .95fr) 14px;
+    align-items: center;
+    gap: var(--tfp-space-2);
+    padding: 6px var(--tfp-space-2);
+    border-bottom: 1px solid var(--tfp-dash-border);
+    color: var(--tfp-dash-text);
+    font-family: var(--tfp-dash-font);
+    text-decoration: none;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-activity .tfp-admin-activity-col1,
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-activity .tfp-admin-activity-col2 {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 3px;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-activity .tfp-admin-activity-col1 strong {
+    overflow: hidden;
+    color: var(--tfp-dash-text);
+    font-family: var(--tfp-dash-font);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-activity .tfp-admin-activity-col1 time {
+    color: var(--tfp-dash-muted);
+    font-family: var(--tfp-dash-font);
+    font-size: 10px;
+    font-weight: 400;
+    line-height: 1.3;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-activity .tfp-admin-activity-col2 > span {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--tfp-dash-text);
+    font-family: var(--tfp-dash-font);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.3;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-activity .tfp-admin-activity-col2 > small {
+    overflow: hidden;
+    color: var(--tfp-dash-muted);
+    font-family: var(--tfp-dash-font);
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-activity .tfp-admin-chevron {
+    color: var(--tfp-dash-text);
+    font-size: 19px;
+    line-height: 1;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-activity .tfp-admin-activity-row:hover {
+    background: var(--tfp-dash-hover-square);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-activity .tfp-admin-activity-row:focus-visible {
+    outline: 2px solid var(--tfp-dash-teal);
+    outline-offset: -2px;
+}
+
+/* Health and payment cards use the same readable row height and text hierarchy. */
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-health .tfp-admin-health-list,
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-payments .tfp-admin-payment-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0 var(--tfp-space-4) var(--tfp-space-3);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-health .tfp-admin-health-row,
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-payments .tfp-admin-payment-row {
+    min-height: 58px;
+    padding: 8px var(--tfp-space-2);
+    gap: var(--tfp-space-3);
+    border-bottom: 1px solid var(--tfp-dash-border);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-health .tfp-admin-health-info strong,
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-payments .tfp-admin-payment-info strong {
+    color: var(--tfp-dash-text);
+    font-family: var(--tfp-dash-font);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-health .tfp-admin-health-info small,
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-payments .tfp-admin-payment-info small {
+    margin-top: 3px;
+    color: var(--tfp-dash-muted);
+    font-family: var(--tfp-dash-font);
+    font-size: 10px;
+    line-height: 1.35;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-health .tfp-admin-health-status,
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-payments .tfp-admin-payment-status {
+    font-family: var(--tfp-dash-font);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-payments .tfp-admin-payment-status {
+    min-width: 68px;
+    min-height: 26px;
+    padding: 4px 9px;
+    border-radius: 999px;
+}
+
+/* Full User Overview, System Health and Activity: readable filters, tables and actions. */
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-users-overview,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-users-overview,
+body.tfp-admin-dashboard-view.tfp-admin-user-profile-view .tfp-admin-users-overview {
+    color: var(--tfp-dash-text);
+    font-family: var(--tfp-dash-font);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-users-overview-header,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-users-overview-header,
+body.tfp-admin-dashboard-view.tfp-admin-user-profile-view .tfp-admin-users-overview-header {
+    min-height: 104px;
+    padding: var(--tfp-space-4) var(--tfp-layout-page-gutter);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-users-overview-header h1,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-users-overview-header h1,
+body.tfp-admin-dashboard-view.tfp-admin-user-profile-view .tfp-admin-users-overview-header h1 {
+    font-size: clamp(32px, 2.3vw, 40px);
+    line-height: 1.15;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-users-filters,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-users-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--tfp-space-2);
+    margin: 0 0 var(--tfp-space-5);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-users-filters > select,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-users-filters > select,
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-overview-search,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-overview-search {
+    min-height: 36px;
+    height: 36px;
+    border: 1px solid var(--tfp-dash-border);
+    border-radius: 8px;
+    background: var(--tfp-dash-bg);
+    color: var(--tfp-dash-text);
+    font-family: var(--tfp-dash-font);
+    font-size: 13px;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-users-filters select,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-users-filters select {
+    padding: 0 34px 0 12px;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-users-filters .select2-container--default .select2-selection--single,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-users-filters .select2-container--default .select2-selection--single {
+    height: 36px;
+    min-height: 36px;
+    border: 1px solid var(--tfp-dash-border);
+    border-radius: 8px;
+    background: var(--tfp-dash-bg);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-users-filters .select2-container--default .select2-selection--single .select2-selection__rendered,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-users-filters .select2-container--default .select2-selection--single .select2-selection__rendered {
+    height: 34px;
+    line-height: 34px;
+    padding-left: 12px;
+    color: var(--tfp-dash-text);
+    font-family: var(--tfp-dash-font);
+    font-size: 13px;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-overview-search input,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-overview-search input {
+    height: 34px;
+    color: var(--tfp-dash-text);
+    font-family: var(--tfp-dash-font);
+    font-size: 13px;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-filter-submit,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-filter-submit,
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-header .tfp-admin-add-user-btn,
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-add-user-btn,
+body.tfp-admin-dashboard-view.tfp-admin-user-profile-view .tfp-admin-user-profile-back,
+body.tfp-admin-dashboard-view.tfp-admin-user-profile-view .tfp-admin-manual-course-access-grant,
+body.tfp-admin-dashboard-view.tfp-admin-user-profile-view .tfp-admin-manual-course-remove {
+    min-height: 40px;
+    padding: 8px 16px;
+    border: 1px solid var(--tfp-dash-teal);
+    border-radius: 8px;
+    background: var(--tfp-dash-teal);
+    color: #FFFFFF;
+    font-family: var(--tfp-dash-font);
+    font-size: 13px;
+    font-weight: 650;
+    line-height: 1.25;
+    text-decoration: none;
+    letter-spacing: 0;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-profile-view .tfp-admin-user-profile-back {
+    background: var(--tfp-dash-bg);
+    color: var(--tfp-dash-teal);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-profile-view .tfp-admin-manual-course-remove {
+    background: var(--tfp-dash-bg);
+    color: var(--tfp-dash-teal);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-filter-submit:hover,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-filter-submit:hover,
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-header .tfp-admin-add-user-btn:hover,
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-add-user-btn:hover {
+    border-color: var(--tfp-dash-teal-dark);
+    background: var(--tfp-dash-teal-dark);
+    color: #FFFFFF;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-overview-table-panel,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-overview-table-panel {
+    overflow: hidden;
+    border: 1px solid var(--tfp-dash-border);
+    border-radius: var(--tfp-dash-radius);
+    background: var(--tfp-dash-bg);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .05);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-overview-table-panel .tfp-admin-panel-heading,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-overview-table-panel .tfp-admin-panel-heading {
+    min-height: 58px;
+    padding: 16px var(--tfp-space-5);
+    align-items: center;
+    border-bottom: 1px solid var(--tfp-dash-border);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-overview-table-panel .tfp-admin-panel-heading h2,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-overview-table-panel .tfp-admin-panel-heading h2 {
+    color: var(--tfp-dash-text);
+    font-family: var(--tfp-dash-font);
+    font-size: 16px;
+    font-weight: 700;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-overview-table,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-overview-table {
+    min-width: 820px;
+    border-collapse: collapse;
+    font-family: var(--tfp-dash-font);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-overview-table th,
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-overview-table td,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-overview-table th,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-overview-table td {
+    height: 46px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--tfp-dash-border);
+    color: var(--tfp-dash-text);
+    font-family: var(--tfp-dash-font);
+    font-size: 12px;
+    line-height: 1.4;
+    vertical-align: middle;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-overview-table th,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-overview-table th {
+    height: 44px;
+    background: var(--tfp-dash-bg-soft);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-overview-table td:first-child strong,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-overview-table td:first-child strong {
+    color: var(--tfp-dash-text);
+    font-family: var(--tfp-dash-font);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-overview-view,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-overview-view,
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-overview-prev,
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-overview-next,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-overview-prev,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-overview-next {
+    display: inline-flex;
+    min-height: 36px;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 7px 15px;
+    border: 1px solid var(--tfp-dash-teal);
+    border-radius: 7px;
+    background: var(--tfp-dash-teal);
+    color: #FFFFFF;
+    font-family: var(--tfp-dash-font);
+    font-size: 12px;
+    font-weight: 650;
+    line-height: 1.25;
+    text-decoration: none;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-overview-view:hover,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-overview-view:hover,
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-overview-next:hover,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-overview-next:hover {
+    border-color: var(--tfp-dash-teal-dark);
+    background: var(--tfp-dash-teal-dark);
+    color: #FFFFFF;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-overview-status {
+    min-height: 25px;
+    padding: 4px 11px;
+    font-family: var(--tfp-dash-font);
+    font-size: 11px;
+    font-weight: 650;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-overview-pagination,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-overview-pagination {
+    display: flex;
+    min-height: 64px;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--tfp-space-3);
+    padding: 12px var(--tfp-space-5);
+    color: var(--tfp-dash-muted);
+    font-family: var(--tfp-dash-font);
+    font-size: 12px;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-overview-pagination nav,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-overview-pagination nav {
+    display: flex;
+    align-items: center;
+    gap: var(--tfp-space-2);
+}
+
+/* User Profile cards use the same text hierarchy and spacing as Dashboard panels. */
+body.tfp-admin-dashboard-view.tfp-admin-user-profile-view .tfp-admin-user-profile-grid {
+    gap: var(--tfp-space-5);
+    margin-bottom: var(--tfp-space-5);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-profile-view .tfp-admin-user-profile-card {
+    padding: var(--tfp-space-6);
+    border: 1px solid var(--tfp-dash-border);
+    border-radius: var(--tfp-dash-radius);
+    background: var(--tfp-dash-bg);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .05);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-profile-view .tfp-admin-user-profile-card h2 {
+    margin: 0 0 var(--tfp-space-4);
+    color: var(--tfp-dash-text);
+    font-family: var(--tfp-dash-font);
+    font-size: 17px;
+    font-weight: 700;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-profile-view .tfp-admin-user-profile-identity strong {
+    color: var(--tfp-dash-text);
+    font-family: var(--tfp-dash-font);
+    font-size: 18px;
+    font-weight: 700;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-profile-view .tfp-admin-user-profile-identity small {
+    color: var(--tfp-dash-muted);
+    font-family: var(--tfp-dash-font);
+    font-size: 12px;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-profile-view .tfp-admin-user-profile-fields {
+    gap: var(--tfp-space-5) var(--tfp-space-6);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-profile-view .tfp-admin-user-profile-field span {
+    color: var(--tfp-dash-muted);
+    font-family: var(--tfp-dash-font);
+    font-size: 11px;
+    font-weight: 650;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-profile-view .tfp-admin-user-profile-field strong {
+    color: var(--tfp-dash-text);
+    font-family: var(--tfp-dash-font);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.45;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-profile-view .tfp-admin-user-profile-list li {
+    padding: 13px 0;
+    color: var(--tfp-dash-text);
+    font-family: var(--tfp-dash-font);
+    font-size: 13px;
+    line-height: 1.4;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-profile-view .tfp-admin-user-profile-list strong {
+    color: var(--tfp-dash-text);
+    font-size: 13px;
+    font-weight: 650;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-profile-view .tfp-admin-user-profile-orders th,
+body.tfp-admin-dashboard-view.tfp-admin-user-profile-view .tfp-admin-user-profile-orders td {
+    padding: 12px;
+    font-family: var(--tfp-dash-font);
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-profile-view .tfp-admin-manual-course-access-control {
+    gap: var(--tfp-space-3);
+    padding: var(--tfp-space-4);
+    border: 1px solid var(--tfp-dash-border);
+    border-radius: 8px;
+    background: var(--tfp-dash-bg-soft);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-profile-view .tfp-admin-manual-course-access-row {
+    padding: 14px 0;
+    border-bottom-color: var(--tfp-dash-border);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-profile-view .tfp-admin-manual-course-access-course strong {
+    color: var(--tfp-dash-text);
+    font-family: var(--tfp-dash-font);
+    font-size: 14px;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-profile-view .tfp-admin-manual-course-access-course small {
+    color: var(--tfp-dash-muted);
+    font-family: var(--tfp-dash-font);
+    font-size: 11px;
+    line-height: 1.4;
+}
+
+/* Add User dialog controls also inherit the same TFP type scale. */
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-add-user-dialog,
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-add-user-dialog {
+    font-family: var(--tfp-dash-font);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-add-user-heading h2,
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-add-user-heading h2 {
+    color: var(--tfp-dash-text);
+    font-family: var(--tfp-dash-font);
+    font-size: 22px;
+    font-weight: 750;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-add-user-field label,
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-add-user-field label {
+    color: var(--tfp-dash-text);
+    font-family: var(--tfp-dash-font);
+    font-size: 13px;
+    font-weight: 650;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-add-user-field input,
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-add-user-field select,
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-add-user-field input,
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-add-user-field select {
+    min-height: 42px;
+    font-family: var(--tfp-dash-font);
+    font-size: 13px;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-add-user-actions button,
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-add-user-actions button {
+    min-height: 40px;
+    padding: 8px 16px;
+    border-radius: 7px;
+    font-family: var(--tfp-dash-font);
+    font-size: 13px;
+    font-weight: 650;
+}
+
+/* Responsive: preserve readable type and prevent horizontal page overflow. */
+@media (max-width: 1100px) {
+    body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-panels {
+        grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    }
+
+    body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-panels > .tfp-admin-panel {
+        height: 440px;
+        min-height: 440px;
+    }
+
+    body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-payments {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 860px) {
+    body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-panels {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-panels > .tfp-admin-panel {
+        height: 420px;
+        min-height: 420px;
+    }
+
+    body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-payments {
+        grid-column: auto;
+    }
+
+    body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-users-overview-content,
+    body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-users-overview-content {
+        padding-top: var(--tfp-space-5);
+    }
+
+    body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-users-filters,
+    body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-users-filters {
+        flex-wrap: wrap;
+    }
+}
+
+@media (max-width: 600px) {
+    body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-stats {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-page-header,
+    body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-page-header,
+    body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-page-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-content,
+    body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-users-overview-content,
+    body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-users-overview-content {
+        padding-right: var(--tfp-space-3);
+        padding-left: var(--tfp-space-3);
+    }
+
+    body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-panels > .tfp-admin-panel {
+        height: 420px;
+        min-height: 420px;
+    }
+
+    body.tfp-admin-dashboard-view.tfp-admin-user-profile-view .tfp-admin-user-profile-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    body.tfp-admin-dashboard-view.tfp-admin-user-profile-view .tfp-admin-user-profile-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-overview-pagination,
+    body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-overview-pagination {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+
+
+/* Activity table: long context text wraps instead of colliding with Source. */
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-table {
+    min-width: 1180px;
+    table-layout: fixed;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-table th:nth-child(1),
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-table td:nth-child(1) { width: 170px; }
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-table th:nth-child(2),
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-table td:nth-child(2) { width: 180px; }
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-table th:nth-child(3),
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-table td:nth-child(3) { width: 180px; }
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-table th:nth-child(4),
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-table td:nth-child(4) { width: 360px; }
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-table th:nth-child(5),
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-table td:nth-child(5) { width: 150px; }
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-table th:nth-child(6),
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-table td:nth-child(6) { width: 110px; }
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-table td:nth-child(4) {
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+    word-break: normal;
+    line-height: 1.45;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-table td:nth-child(5) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/* Keep all Users-area inputs and visible labels on the shared dashboard type scale. */
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view input,
+body.tfp-admin-dashboard-view.tfp-admin-users-view input,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view input,
+body.tfp-admin-dashboard-view.tfp-admin-user-profile-view input,
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view button,
+body.tfp-admin-dashboard-view.tfp-admin-users-view button,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view button,
+body.tfp-admin-dashboard-view.tfp-admin-user-profile-view button {
+    font-family: var(--tfp-dash-font);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-overview-table-wrap,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-table-scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+
+/* Keep Users filter controls at the same 36px global dashboard control height. */
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-system-health-filters .select2-container--default .select2-selection--single,
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-users-filters .select2-container--default .select2-selection--single,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-users-filters .select2-container--default .select2-selection--single {
+    height: 36px !important;
+    min-height: 36px !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-system-health-filters .select2-container--default .select2-selection--single .select2-selection__rendered,
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-users-filters .select2-container--default .select2-selection--single .select2-selection__rendered,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-users-filters .select2-container--default .select2-selection--single .select2-selection__rendered {
+    height: 34px !important;
+    line-height: 34px !important;
+    font-family: var(--tfp-dash-font) !important;
+    font-size: 13px !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-system-health-filters .select2-container--default .select2-selection--single .select2-selection__arrow,
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-users-filters .select2-container--default .select2-selection--single .select2-selection__arrow,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-users-filters .select2-container--default .select2-selection--single .select2-selection__arrow {
+    height: 34px !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-system-health-filters .tfp-admin-filter-submit,
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-users-filters .tfp-admin-filter-submit,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-users-filters .tfp-admin-filter-submit {
+    min-height: 36px;
+    height: 36px;
+    padding: 6px 14px;
+    border-radius: 8px;
+    font-family: var(--tfp-dash-font);
+    font-size: 12px;
+    font-weight: 650;
+}
+
+
+/* FINAL FIGMA MATCH - Users landing page only. */
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view {
+    --tfp-users-page-gutter: clamp(28px, 4.2vw, 56px);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-header h1 {
+    margin: 0 0 8px !important;
+    color: var(--tfp-dash-text) !important;
+    font-family: var(--tfp-dash-font) !important;
+    font-weight: 750 !important;
+    line-height: 1.04 !important;
+    letter-spacing: -.75px !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-actions {
+    display: flex !important;
+    flex: 0 0 auto !important;
+    align-items: center !important;
+    gap: 10px !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-search {
+    display: flex !important;
+    width: 320px !important;
+    min-width: 250px !important;
+    max-width: 36vw !important;
+    height: 51px !important;
+    min-height: 51px !important;
+    align-items: center !important;
+    gap: 10px !important;
+    margin: 0 !important;
+    padding: 0 13px !important;
+    border: 1px solid var(--tfp-dash-border) !important;
+    border-radius: 10px !important;
+    background: var(--tfp-dash-bg) !important;
+    box-sizing: border-box !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-search .tfp-admin-search-png {
+    display: flex !important;
+    flex: 0 0 19px !important;
+    width: 19px !important;
+    height: 19px !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-search .tfp-admin-search-png img {
+    display: block !important;
+    width: 18px !important;
+    height: 18px !important;
+    object-fit: contain !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-search input {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 47px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    outline: 0 !important;
+    background: transparent !important;
+    color: var(--tfp-dash-text) !important;
+    font-family: var(--tfp-dash-font) !important;
+    font-size: 15px !important;
+    line-height: 1.3 !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-header .tfp-admin-add-user-btn {
+    display: inline-flex !important;
+    min-width: 130px !important;
+    width: 130px !important;
+    height: 51px !important;
+    min-height: 51px !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 10px !important;
+    padding: 0 16px !important;
+    border: 1px solid var(--tfp-dash-teal) !important;
+    border-radius: 9px !important;
+    background: var(--tfp-dash-teal) !important;
+    color: #FFFFFF !important;
+    font-family: var(--tfp-dash-font) !important;
+    font-size: 15px !important;
+    font-weight: 650 !important;
+    line-height: 1.2 !important;
+    text-decoration: none !important;
+    box-sizing: border-box !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-header .tfp-admin-add-user-btn:hover {
+    border-color: var(--tfp-dash-teal-dark) !important;
+    background: var(--tfp-dash-teal-dark) !important;
+    color: #FFFFFF !important;
+}
+
+/* KPI cards: same visual weight, spacing and readable scale as the Figma reference. */
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-content {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: var(--tfp-admin-section-gap) var(--tfp-admin-page-gutter) var(--tfp-space-10);
+    box-sizing: border-box !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-stats {
+    display: grid !important;
+    width: 100% !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 14px !important;
+    margin: 0 0 17px !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-stats .tfp-admin-stat-card {
+    display: flex !important;
+    min-width: 0 !important;
+    width: auto !important;
+    height: 111px !important;
+    min-height: 111px !important;
+    justify-content: center !important;
+    padding: 13px 19px !important;
+    border: 1px solid var(--tfp-dash-border) !important;
+    border-radius: 13px !important;
+    background: var(--tfp-dash-bg-soft) !important;
+    box-shadow: 0 3px 5px rgba(0, 0, 0, .13) !important;
+    box-sizing: border-box !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-stats .tfp-admin-stat-card small {
+    display: block !important;
+    margin: 0 !important;
+    color: var(--tfp-dash-text) !important;
+    font-family: var(--tfp-dash-font) !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    line-height: 1.35 !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-stats .tfp-admin-stat-value {
+    display: flex !important;
+    min-height: 31px !important;
+    align-items: center !important;
+    gap: 11px !important;
+    margin: 3px 0 1px !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-stats .tfp-admin-stat-value strong {
+    color: var(--tfp-dash-text) !important;
+    font-family: var(--tfp-dash-font) !important;
+    font-size: 25px !important;
+    font-weight: 750 !important;
+    line-height: 1.1 !important;
+    white-space: nowrap !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-stats .tfp-admin-stat-card p {
+    margin: 3px 0 0 !important;
+    color: var(--tfp-dash-text) !important;
+    font-family: "Lora", Georgia, serif !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    line-height: 1.3 !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-stats .tfp-admin-stat-trend {
+    display: inline-flex !important;
+    flex: 0 0 auto !important;
+    align-items: center !important;
+    gap: 5px !important;
+    color: var(--tfp-dash-teal) !important;
+    font-family: var(--tfp-dash-font) !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    line-height: 1.1 !important;
+    white-space: nowrap !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-stats .tfp-admin-stat-trend svg {
+    display: block !important;
+    flex: 0 0 15px !important;
+    width: 15px !important;
+    height: 15px !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-stats .tfp-admin-stat-trend.is-down {
+    color: var(--tfp-dash-status-danger) !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-stats .tfp-admin-stat-trend.is-flat {
+    color: var(--tfp-dash-muted) !important;
+    font-size: 10px !important;
+    font-weight: 500 !important;
+}
+
+/* Main cards: Figma's three-column proportions and taller vertical canvas. */
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-panels {
+    display: grid !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1.06fr) !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+    margin: 0 0 22px !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-panels > .tfp-admin-panel {
+    display: flex !important;
+    width: auto !important;
+    min-width: 0 !important;
+    height: 569px !important;
+    min-height: 569px !important;
+    margin: 0 !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    border: 1px solid var(--tfp-dash-border) !important;
+    border-radius: 13px !important;
+    background: var(--tfp-dash-bg) !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .06) !important;
+    box-sizing: border-box !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-panels .tfp-admin-panel-heading {
+    display: flex !important;
+    flex: 0 0 57px !important;
+    height: 57px !important;
+    min-height: 57px !important;
+    align-items: center !important;
+    gap: 9px !important;
+    padding: 0 17px !important;
+    border: 0 !important;
+    box-sizing: border-box !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-panels .tfp-admin-panel-heading h2 {
+    margin: 0 !important;
+    color: var(--tfp-dash-text) !important;
+    font-family: var(--tfp-dash-font) !important;
+    font-size: 17px !important;
+    font-weight: 750 !important;
+    line-height: 1.3 !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-panels .tfp-admin-panel-heading > a {
+    margin-left: auto !important;
+    color: var(--tfp-dash-text) !important;
+    font-family: var(--tfp-dash-font) !important;
+    font-size: 11px !important;
+    font-weight: 500 !important;
+    line-height: 1.3 !important;
+    white-space: nowrap !important;
+    text-decoration: none !important;
+}
+
+/* Recent User Activity: two readable columns, 47px rows and an internal scroll area. */
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-activity .tfp-admin-activity-list {
+    display: block !important;
+    flex: 1 1 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 17px 12px !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain !important;
+    scrollbar-width: thin !important;
+    scrollbar-color: var(--tfp-dash-teal) var(--tfp-dash-bg-soft) !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-activity .tfp-admin-activity-list::-webkit-scrollbar {
+    width: 7px !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-activity .tfp-admin-activity-list::-webkit-scrollbar-track {
+    border-radius: 8px !important;
+    background: var(--tfp-dash-bg-soft) !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-activity .tfp-admin-activity-list::-webkit-scrollbar-thumb {
+    border: 1px solid var(--tfp-dash-bg) !important;
+    border-radius: 8px !important;
+    background: var(--tfp-dash-teal) !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-activity .tfp-admin-activity-feed-head {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 2 !important;
+    display: grid !important;
+    min-height: 37px !important;
+    height: 37px !important;
+    grid-template-columns: minmax(0, .55fr) minmax(0, 1fr) 15px !important;
+    align-items: center !important;
+    gap: 8px !important;
+    padding: 0 8px !important;
+    border-bottom: 1px solid var(--tfp-dash-border) !important;
+    background: var(--tfp-dash-bg) !important;
+    color: var(--tfp-dash-text) !important;
+    font-family: var(--tfp-dash-font) !important;
+    font-size: 14px !important;
+    font-weight: 700 !important;
+    line-height: 1.3 !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-activity .tfp-admin-activity-row,
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-activity .tfp-admin-activity-row.tfp-admin-users-activity-event-row {
+    display: grid !important;
+    min-height: 47px !important;
+    height: auto !important;
+    grid-template-columns: minmax(0, .55fr) minmax(0, 1fr) 15px !important;
+    align-items: center !important;
+    gap: 8px !important;
+    padding: 5px 8px !important;
+    border-bottom: 1px solid var(--tfp-dash-border) !important;
+    color: var(--tfp-dash-text) !important;
+    font-family: var(--tfp-dash-font) !important;
+    text-decoration: none !important;
+    box-sizing: border-box !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-activity .tfp-admin-activity-col1,
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-activity .tfp-admin-activity-col2 {
+    display: flex !important;
+    min-width: 0 !important;
+    flex-direction: column !important;
+    gap: 2px !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-activity .tfp-admin-activity-col2 > small {
+    color: var(--tfp-dash-muted) !important;
+    font-family: var(--tfp-dash-font) !important;
+    font-size: 10px !important;
+    line-height: 1.25 !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-activity .tfp-admin-chevron {
+    color: var(--tfp-dash-text) !important;
+    font-family: var(--tfp-dash-font) !important;
+    font-size: 21px !important;
+    font-style: normal !important;
+    line-height: 1 !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-activity .tfp-admin-activity-row:hover {
+    background: var(--tfp-dash-hover-square) !important;
+}
+
+/* System Health rows: generous icon, text and status spacing as in Figma. */
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-health .tfp-admin-health-list,
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-payments .tfp-admin-payment-list {
+    display: block !important;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    padding: 0 17px 10px !important;
+    overflow-y: auto !important;
+    scrollbar-width: thin !important;
+    scrollbar-color: var(--tfp-dash-teal) var(--tfp-dash-bg-soft) !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-health .tfp-admin-health-row {
+    display: flex !important;
+    min-width: 0 !important;
+    min-height: 80px !important;
+    height: auto !important;
+    align-items: center !important;
+    gap: 13px !important;
+    padding: 9px 7px !important;
+    border-bottom: 1px solid var(--tfp-dash-border) !important;
+    box-sizing: border-box !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-health .tfp-admin-health-icon {
+    display: flex !important;
+    flex: 0 0 40px !important;
+    width: 40px !important;
+    height: 40px !important;
+    align-items: center !important;
+    justify-content: center !important;
+    border-radius: 50% !important;
+    background: var(--tfp-dash-bg-soft) !important;
+    color: var(--tfp-dash-text) !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-health .tfp-admin-health-icon svg {
+    display: block !important;
+    width: 23px !important;
+    height: 23px !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-health .tfp-admin-health-info,
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-payments .tfp-admin-payment-info {
+    display: flex !important;
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
+    flex-direction: column !important;
+    gap: 3px !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-health .tfp-admin-health-info strong,
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-payments .tfp-admin-payment-info strong {
+    color: var(--tfp-dash-text) !important;
+    font-family: var(--tfp-dash-font) !important;
+    font-size: 14px !important;
+    font-weight: 700 !important;
+    line-height: 1.3 !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-health .tfp-admin-health-info small,
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-payments .tfp-admin-payment-info small {
+    color: var(--tfp-dash-muted) !important;
+    font-family: var(--tfp-dash-font) !important;
+    font-size: 11px !important;
+    font-weight: 400 !important;
+    line-height: 1.35 !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-health .tfp-admin-health-status {
+    flex: 0 0 auto !important;
+    font-family: var(--tfp-dash-font) !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-health .tfp-admin-chevron,
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-payments .tfp-admin-chevron {
+    flex: 0 0 15px !important;
+    color: var(--tfp-dash-text) !important;
+    font-family: var(--tfp-dash-font) !important;
+    font-size: 21px !important;
+    font-style: normal !important;
+    line-height: 1 !important;
+}
+
+/* Recent Payments status pills and rows use the same readable card rhythm. */
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-payments .tfp-admin-payment-row {
+    display: flex !important;
+    min-width: 0 !important;
+    min-height: 80px !important;
+    height: auto !important;
+    align-items: center !important;
+    gap: 12px !important;
+    padding: 9px 7px !important;
+    border-bottom: 1px solid var(--tfp-dash-border) !important;
+    color: var(--tfp-dash-text) !important;
+    text-decoration: none !important;
+    box-sizing: border-box !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-payments .tfp-admin-payment-status {
+    display: inline-flex !important;
+    flex: 0 0 auto !important;
+    min-width: 44px !important;
+    min-height: 29px !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 4px 12px !important;
+    border-radius: 999px !important;
+    font-family: var(--tfp-dash-font) !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-payments .tfp-admin-payment-status.is-good {
+    border: 1px solid var(--tfp-dash-status-success-border) !important;
+    background: var(--tfp-dash-status-success-bg) !important;
+    color: var(--tfp-dash-status-success) !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-payments .tfp-admin-payment-status.is-attention {
+    border: 1px solid var(--tfp-dash-status-warning-border) !important;
+    background: var(--tfp-dash-status-warning-bg) !important;
+    color: var(--tfp-dash-status-warning) !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-payments .tfp-admin-payment-status.is-fail,
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-payments .tfp-admin-payment-status.is-blocked {
+    border: 1px solid var(--tfp-dash-status-danger-border) !important;
+    background: var(--tfp-dash-status-danger-bg) !important;
+    color: var(--tfp-dash-status-danger) !important;
+}
+
+/* Keep the activity panel's scrollbar visible only when its content overflows. */
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-activity .tfp-admin-activity-list,
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-health .tfp-admin-health-list,
+body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-payments .tfp-admin-payment-list {
+    scrollbar-gutter: stable;
+}
+
+/* Responsive reductions retain the same hierarchy instead of shrinking text. */
+@media (max-width: 1100px) {
+    body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-header {
+        flex-wrap: wrap !important;
+    }
+
+    body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-panels {
+        grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) !important;
+    }
+
+    body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-panels > .tfp-admin-panel {
+        height: 520px !important;
+        min-height: 520px !important;
+    }
+
+    body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-payments {
+        grid-column: 1 / -1 !important;
+    }
+}
+
+@media (max-width: 760px) {
+    body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-header {
+        min-height: auto !important;
+        align-items: flex-start !important;
+        flex-direction: column !important;
+        gap: 16px !important;
+    }
+
+    body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-actions {
+        width: 100% !important;
+    }
+
+    body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-search {
+        flex: 1 1 auto !important;
+        width: auto !important;
+        max-width: none !important;
+    }
+
+    body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+
+    body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-panels {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+
+    body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-panels > .tfp-admin-panel {
+        height: 520px !important;
+        min-height: 520px !important;
+    }
+
+    body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-payments {
+        grid-column: auto !important;
+    }
+}
+
+@media (max-width: 520px) {
+    body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-header h1 {
+        font-size: 38px !important;
+    }
+
+    body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-header p {
+        font-size: 15px !important;
+    }
+
+    body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-content {
+        padding-right: 16px !important;
+        padding-left: 16px !important;
+    }
+
+    body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-stats {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+
+    body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-actions {
+        flex-wrap: wrap !important;
+    }
+
+    body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-home-search {
+        flex: 1 1 100% !important;
+        width: 100% !important;
+    }
+}
+
+
+/* User Activity filters - match the native dropdowns on Payments > Payouts.
+   Scoped to User Activity only; Payments styles and other Users screens remain unchanged. */
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-app form.tfp-admin-users-filters {
+    display: flex !important;
+    align-items: center !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-app form.tfp-admin-users-filters > label:not(.tfp-admin-overview-search) {
+    position: relative !important;
+    display: block !important;
+    flex: 0 0 150px !important;
+    width: 150px !important;
+    min-width: 150px !important;
+    height: 36px !important;
+    margin: 0 !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-app form.tfp-admin-users-filters > label:not(.tfp-admin-overview-search) > select {
+    display: block !important;
+    appearance: none !important;
+    -webkit-appearance: none !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    margin: 0 !important;
+    padding: 0 34px 0 12px !important;
+    border: 1px solid var(--tfp-dash-border) !important;
+    border-radius: 7px !important;
+    outline: 0 !important;
+    background-color: var(--tfp-dash-bg) !important;
+    color: var(--tfp-dash-text) !important;
+    font-family: var(--tfp-dash-font) !important;
+    font-size: 12px !important;
+    font-weight: 500 !important;
+    line-height: 34px !important;
+    cursor: pointer !important;
+    transition: border-color .15s ease !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-app form.tfp-admin-users-filters > label:not(.tfp-admin-overview-search)::after {
+    position: absolute !important;
+    top: 13px !important;
+    right: 14px !important;
+    width: 7px !important;
+    height: 7px !important;
+    border-right: 1.7px solid var(--tfp-dash-teal, #00666e) !important;
+    border-bottom: 1.7px solid var(--tfp-dash-teal, #00666e) !important;
+    content: "" !important;
+    pointer-events: none !important;
+    transform: rotate(45deg) !important;
+    transform-origin: center !important;
+    transition: transform .15s ease, top .15s ease !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-app form.tfp-admin-users-filters > label:not(.tfp-admin-overview-search):focus-within > select,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-app form.tfp-admin-users-filters > label:not(.tfp-admin-overview-search) > select:focus {
+    border-color: var(--tfp-dash-teal, #00666e) !important;
+    outline: 0 !important;
+    outline: 2px solid var(--tfp-dash-status-success-bg) !important;
+    outline-offset: 1px !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-app form.tfp-admin-users-filters > label:not(.tfp-admin-overview-search):focus-within::after {
+    top: 16px !important;
+    transform: rotate(225deg) !important;
+}
+
+/* Keep the option list white, with TFP gold hover and neutral selected state. */
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-app form.tfp-admin-users-filters select option {
+    min-height: 34px !important;
+    padding: 8px 12px !important;
+    background: var(--tfp-dash-bg) !important;
+    color: var(--tfp-dash-text) !important;
+    font-family: var(--tfp-dash-font) !important;
+    font-size: 12px !important;
+    font-weight: 500 !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-app form.tfp-admin-users-filters select option:checked {
+    background: var(--tfp-dash-hover-square) !important;
+    color: var(--tfp-dash-text) !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-app form.tfp-admin-users-filters select option:hover,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-app form.tfp-admin-users-filters select option:focus,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-app form.tfp-admin-users-filters select option:active {
+    background: var(--tfp-dash-golden) !important;
+    background-color: var(--tfp-dash-golden) !important;
+    color: #fff !important;
+    -webkit-text-fill-color: #fff !important;
+}
+
+/* Match the Payouts filter spacing while keeping search / Apply functional. */
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-app .tfp-admin-overview-search,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-app .tfp-admin-activity-filter-submit {
+    box-sizing: border-box !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    border-radius: 7px !important;
+    font-family: var(--tfp-dash-font) !important;
+    font-size: 12px !important;
+}
+
+@media (max-width: 860px) {
+    body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-app form.tfp-admin-users-filters > label:not(.tfp-admin-overview-search) {
+        flex: 1 1 150px !important;
+        width: auto !important;
+        min-width: 140px !important;
+    }
+}
+
+@media (max-width: 560px) {
+    body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-app form.tfp-admin-users-filters > label:not(.tfp-admin-overview-search) {
+        width: 100% !important;
+        min-width: 0 !important;
+    }
+}
+
+
+/* User Activity SelectWoo fields - used after loading the actual dropdown script. */
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-filters > label:not(.tfp-admin-overview-search) {
+    display: block !important;
+    position: relative !important;
+    flex: 0 0 150px !important;
+    width: 150px !important;
+    min-width: 150px !important;
+    height: 36px !important;
+    margin: 0 !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-filters > label:not(.tfp-admin-overview-search)::after {
+    display: none !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-filters > label:not(.tfp-admin-overview-search) > .select2-container {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    font-family: var(--tfp-dash-font) !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-filters .select2-container--default .select2-selection--single {
+    display: block !important;
+    width: 100% !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    border: 1px solid var(--tfp-dash-border) !important;
+    border-radius: 7px !important;
+    background: var(--tfp-dash-bg) !important;
+    box-sizing: border-box !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-filters .select2-container--default .select2-selection--single .select2-selection__rendered {
+    display: block !important;
+    width: 100% !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    padding: 0 34px 0 12px !important;
+    color: var(--tfp-dash-text) !important;
+    font: 500 12px/34px var(--tfp-dash-font) !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    box-sizing: border-box !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-filters .select2-container--default .select2-selection--single .select2-selection__arrow {
+    position: absolute !important;
+    top: 0 !important;
+    right: 4px !important;
+    display: flex !important;
+    width: 26px !important;
+    height: 34px !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-filters .select2-container--default .select2-selection--single .select2-selection__arrow b {
+    position: static !important;
+    width: 7px !important;
+    height: 7px !important;
+    margin: -3px 0 0 !important;
+    border: 0 !important;
+    border-right: 1.7px solid var(--tfp-dash-teal) !important;
+    border-bottom: 1.7px solid var(--tfp-dash-teal) !important;
+    transform: rotate(45deg) !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-filters .select2-container--default.select2-container--open .select2-selection--single,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-filters .select2-container--default.select2-container--focus .select2-selection--single {
+    border-color: var(--tfp-dash-teal) !important;
+    outline: 2px solid var(--tfp-dash-status-success-bg) !important;
+    outline-offset: 1px !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .select2-dropdown.tfp-admin-users-select-dropdown {
+    z-index: 100200 !important;
+    overflow: hidden !important;
+    border: 1px solid var(--tfp-dash-border) !important;
+    border-radius: 7px !important;
+    background: var(--tfp-dash-bg) !important;
+    font-family: var(--tfp-dash-font) !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .select2-dropdown.tfp-admin-users-select-dropdown .select2-results__options {
+    max-height: 240px !important;
+    overflow-y: auto !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .select2-dropdown.tfp-admin-users-select-dropdown .select2-results__option {
+    min-height: 34px !important;
+    padding: 8px 12px !important;
+    background: var(--tfp-dash-bg) !important;
+    color: var(--tfp-dash-text) !important;
+    font: 500 12px/1.4 var(--tfp-dash-font) !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .select2-dropdown.tfp-admin-users-select-dropdown .select2-results__option--highlighted,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .select2-dropdown.tfp-admin-users-select-dropdown .select2-results__option--highlighted[aria-selected],
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .select2-dropdown.tfp-admin-users-select-dropdown .select2-results__option--highlighted[aria-selected="true"] {
+    background: var(--tfp-dash-golden) !important;
+    color: #fff !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .select2-dropdown.tfp-admin-users-select-dropdown .select2-results__option[aria-selected="true"]:not(.select2-results__option--highlighted) {
+    background: var(--tfp-dash-hover-square) !important;
+    color: var(--tfp-dash-text) !important;
+}
+
+
+/* FINAL User Activity SelectWoo correction: remove the native select layer,
+   use exactly one SelectWoo control, and use one TFP chevron/menu state. */
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-filters > label:not(.tfp-admin-overview-search)::after {
+    display: none !important;
+    content: none !important;
+}
+
+/* SelectWoo marks the source <select> with this class. Keep it clipped even
+   against the page's more-specific native-filter sizing rules. */
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-filters > label > select.select2-hidden-accessible {
+    position: absolute !important;
+    display: block !important;
+    width: 1px !important;
+    min-width: 1px !important;
+    max-width: 1px !important;
+    height: 1px !important;
+    min-height: 1px !important;
+    margin: -1px !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    clip-path: inset(50%) !important;
+    border: 0 !important;
+    outline: 0 !important;
+    white-space: nowrap !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+    appearance: none !important;
+    -webkit-appearance: none !important;
+}
+
+/* One 36px SelectWoo control per filter. */
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-filters > label:not(.tfp-admin-overview-search) > .select2-container {
+    position: relative !important;
+    display: block !important;
+    flex: 0 0 150px !important;
+    width: 150px !important;
+    min-width: 150px !important;
+    max-width: 150px !important;
+    height: 36px !important;
+    font-family: var(--tfp-dash-font) !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-filters .select2-container--default .select2-selection--single {
+    position: relative !important;
+    display: block !important;
+    width: 100% !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 1px solid var(--tfp-dash-border) !important;
+    border-radius: 7px !important;
+    outline: 0 !important;
+    background: var(--tfp-dash-bg) !important;
+    box-sizing: border-box !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-filters .select2-container--default .select2-selection--single .select2-selection__rendered {
+    display: block !important;
+    width: 100% !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    margin: 0 !important;
+    padding: 0 34px 0 12px !important;
+    color: var(--tfp-dash-text) !important;
+    font: 500 12px/34px var(--tfp-dash-font) !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    box-sizing: border-box !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-filters .select2-container--default .select2-selection--single .select2-selection__arrow {
+    position: absolute !important;
+    top: 0 !important;
+    right: 7px !important;
+    display: flex !important;
+    width: 16px !important;
+    height: 34px !important;
+    align-items: center !important;
+    justify-content: center !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: none !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-filters .select2-container--default .select2-selection--single .select2-selection__arrow b {
+    position: static !important;
+    display: block !important;
+    width: 7px !important;
+    height: 7px !important;
+    margin: -4px 0 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-right: 1.7px solid var(--tfp-dash-teal) !important;
+    border-bottom: 1.7px solid var(--tfp-dash-teal) !important;
+    border-radius: 0 !important;
+    background: none !important;
+    transform: rotate(45deg) !important;
+    transition: transform .15s ease, margin .15s ease !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-filters .select2-container--default.select2-container--open .select2-selection--single .select2-selection__arrow b {
+    margin: 3px 0 0 !important;
+    transform: rotate(225deg) !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-filters .select2-container--default.select2-container--open .select2-selection--single,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-filters .select2-container--default.select2-container--focus .select2-selection--single {
+    border-color: var(--tfp-dash-teal) !important;
+    outline: 2px solid var(--tfp-dash-status-success-bg) !important;
+    outline-offset: 1px !important;
+}
+
+/* Style the actual SelectWoo popup; no native option popup remains visible. */
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .select2-container--open .select2-dropdown.tfp-admin-activity-select-dropdown,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .select2-dropdown.tfp-admin-activity-select-dropdown {
+    z-index: 100200 !important;
+    display: block !important;
+    overflow: hidden !important;
+    border: 1px solid var(--tfp-dash-border) !important;
+    border-radius: 7px !important;
+    background: var(--tfp-dash-bg) !important;
+    font-family: var(--tfp-dash-font) !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .select2-dropdown.tfp-admin-activity-select-dropdown .select2-search--dropdown {
+    display: none !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .select2-dropdown.tfp-admin-activity-select-dropdown .select2-results,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .select2-dropdown.tfp-admin-activity-select-dropdown .select2-results__options {
+    display: block !important;
+    max-height: 240px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    background: var(--tfp-dash-bg) !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .select2-dropdown.tfp-admin-activity-select-dropdown .select2-results__option {
+    display: block !important;
+    min-height: 34px !important;
+    margin: 0 !important;
+    padding: 8px 12px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: var(--tfp-dash-bg) !important;
+    color: var(--tfp-dash-text) !important;
+    font: 500 12px/1.4 var(--tfp-dash-font) !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .select2-dropdown.tfp-admin-activity-select-dropdown .select2-results__option--highlighted,
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .select2-dropdown.tfp-admin-activity-select-dropdown .select2-results__option--highlighted[aria-selected],
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .select2-dropdown.tfp-admin-activity-select-dropdown .select2-results__option--highlighted[data-selected] {
+    background: var(--tfp-dash-golden) !important;
+    color: #fff !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .select2-dropdown.tfp-admin-activity-select-dropdown .select2-results__option[aria-selected="true"]:not(.select2-results__option--highlighted) {
+    background: var(--tfp-dash-hover-square) !important;
+    color: var(--tfp-dash-text) !important;
+}
+
+/* Prevent any native appearance or extra native arrow from remaining. */
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-filters > label:not(.tfp-admin-overview-search) > select:not(.select2-hidden-accessible) {
+    appearance: none !important;
+    -webkit-appearance: none !important;
+    background-image: none !important;
+}
+
+
+/* User Activity filters use non-label wrappers so the source select cannot
+   be activated when the custom SelectWoo control is clicked. */
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-filter-field {
+    position: relative !important;
+    display: block !important;
+    flex: 0 0 150px !important;
+    width: 150px !important;
+    min-width: 150px !important;
+    max-width: 150px !important;
+    height: 36px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-filter-field > label.screen-reader-text {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    margin: -1px !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    clip-path: inset(50%) !important;
+    border: 0 !important;
+    white-space: nowrap !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-filter-field > select.select2-hidden-accessible {
+    position: absolute !important;
+    display: block !important;
+    width: 1px !important;
+    min-width: 1px !important;
+    max-width: 1px !important;
+    height: 1px !important;
+    min-height: 1px !important;
+    margin: -1px !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    clip-path: inset(50%) !important;
+    border: 0 !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+    appearance: none !important;
+    -webkit-appearance: none !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-filter-field > .select2-container {
+    position: relative !important;
+    display: block !important;
+    width: 150px !important;
+    min-width: 150px !important;
+    max-width: 150px !important;
+    height: 36px !important;
+    margin: 0 !important;
+    font-family: var(--tfp-dash-font) !important;
+}
+
+@media (max-width: 860px) {
+    body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-filter-field {
+        flex: 1 1 150px !important;
+        width: auto !important;
+        min-width: 140px !important;
+        max-width: none !important;
+    }
+
+    body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-filter-field > .select2-container {
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: none !important;
+    }
+}
+
+@media (max-width: 560px) {
+    body.tfp-admin-dashboard-view.tfp-admin-user-activity-view .tfp-admin-activity-filter-field {
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: none !important;
+    }
+}
+
+
+/* User Overview filter submit was clipped by the legacy screen-reader-only
+   rule in admin-dashboard.css. Restore it as a visible primary action. */
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-users-filters {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 8px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-users-filters .tfp-admin-filter-submit {
+    position: static !important;
+    display: inline-flex !important;
+    flex: 0 0 auto !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: auto !important;
+    min-width: 104px !important;
+    max-width: none !important;
+    min-height: 36px !important;
+    height: 36px !important;
+    margin: 0 !important;
+    padding: 6px 14px !important;
+    overflow: visible !important;
+    clip: auto !important;
+    clip-path: none !important;
+    white-space: nowrap !important;
+    border: 1px solid var(--tfp-dash-teal) !important;
+    border-radius: 8px !important;
+    background: var(--tfp-dash-teal) !important;
+    color: #FFFFFF !important;
+    font-family: var(--tfp-dash-font) !important;
+    font-size: 12px !important;
+    font-weight: 650 !important;
+    line-height: 1.3 !important;
+    text-indent: 0 !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    cursor: pointer !important;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-users-filters .tfp-admin-filter-submit:hover,
+body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-users-filters .tfp-admin-filter-submit:focus-visible {
+    border-color: var(--tfp-dash-teal-dark) !important;
+    background: var(--tfp-dash-teal-dark) !important;
+    color: #FFFFFF !important;
+}
+
+@media (max-width: 600px) {
+    body.tfp-admin-dashboard-view.tfp-admin-users-view .tfp-admin-users-filters .tfp-admin-filter-submit {
+        width: 100% !important;
+    }
+}

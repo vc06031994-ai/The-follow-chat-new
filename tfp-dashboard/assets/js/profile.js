@@ -21,6 +21,7 @@
 
             if (cancelBtn) {
                 cancelBtn.addEventListener('click', function () {
+                    formEl.reset();
                     formEl.hidden = true;
                     viewEl.hidden = false;
                     editBtn.hidden = false;
@@ -96,6 +97,23 @@
                         }
                     });
             });
+        });
+
+        // --- Open native date picker when the date field is clicked ---------
+        document.addEventListener('click', function (event) {
+            var dateInput = event.target.closest('input[type="date"]');
+            if (!dateInput || dateInput.disabled || dateInput.readOnly) return;
+
+            // showPicker() opens the native calendar from anywhere inside the field.
+            if (typeof dateInput.showPicker === 'function') {
+                try {
+                    dateInput.showPicker();
+                } catch (error) {
+                    dateInput.focus();
+                }
+            } else {
+                dateInput.focus();
+            }
         });
 
         // --- Avatar upload ----------------------------------------------------

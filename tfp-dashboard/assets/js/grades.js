@@ -7,37 +7,72 @@
     'use strict';
 
     document.addEventListener('DOMContentLoaded', function () {
+        normalizeStudentGradeActions();
+        initProgramFilter();
         initWeekFilter();
         initMasteryPagination();
         initSectionMasteryInteractions();
     });
 
     /**
-     * Week filter dropdown for Grades table
+     * Student Grades is a read-only view. The "Add" label belongs to the
+     * facilitator grading workflow and must never appear on this template.
+     * Keep the existing destination so students can open the relevant week.
+     */
+    function normalizeStudentGradeActions() {
+        var gradesPage = document.querySelector('.tfp-grades-page');
+        if (!gradesPage) return;
+
+        gradesPage.querySelectorAll('.tfp-grade-row .tfp-col-action a').forEach(function (link) {
+            link.textContent = 'View';
+            link.classList.remove('tfp-grade-btn--add');
+            link.classList.add('tfp-grade-btn--view');
+        });
+    }
+
+    /**
+     * Switch the selected program on the server so all Grades data is rebuilt for that course.
+     */
+    function initProgramFilter() {
+        var programSelect = document.getElementById('tfp-grades-program-select');
+        if (!programSelect || programSelect.disabled) return;
+        programSelect.addEventListener('change', function () {
+            var courseId = String(programSelect.value || '').trim();
+            if (!/^\d+$/.test(courseId)) return;
+            var url = new URL(window.location.href);
+            url.searchParams.set('course_id', courseId);
+            url.searchParams.delete('mastery');
+            url.searchParams.delete('section');
+            url.searchParams.set('grades_refresh', String(Date.now()));
+            window.location.assign(url.toString());
+        });
+    }
+
+    /**
+     * Apply the selected week to every Grades view, not only the main table.
+     * The event is consumed by the mastery renderer after its data has loaded.
      */
     function initWeekFilter() {
         var weekSelect = document.getElementById('tfp-grades-week-select');
         var rows = document.querySelectorAll('.tfp-grade-row');
-
         if (!weekSelect || !rows.length) return;
 
-        weekSelect.addEventListener('change', function () {
-            var val = this.value;
-
+        function applyWeekFilter() {
+            var val = weekSelect.value;
             rows.forEach(function (row) {
-                var rowWeek = row.getAttribute('data-week-num');
-                if (val === 'all' || val === rowWeek) {
-                    row.style.display = '';
-                } else {
-                    row.style.display = 'none';
-                }
+                row.style.display = (val === 'all' || row.getAttribute('data-week-num') === val) ? '' : 'none';
             });
 
             var scrollContainer = document.querySelector('.tfp-grades-table-scroll');
-            if (scrollContainer) {
-                scrollContainer.scrollTop = 0;
-            }
-        });
+            if (scrollContainer) scrollContainer.scrollTop = 0;
+
+            document.dispatchEvent(new CustomEvent('tfp:grades-week-filter', {
+                detail: { week: val }
+            }));
+        }
+
+        weekSelect.addEventListener('change', applyWeekFilter);
+        applyWeekFilter();
     }
 
     /**
@@ -145,7 +180,7 @@
             var data = allData[sectionId];
             if (!data) return;
 
-            renderMasteryDetail(data);
+            renderMasteryDetail(filteredMasteryData(data, selectedWeek));
 
             if (overviewHeader) overviewHeader.style.display = 'none';
             if (masteryHeader) masteryHeader.style.display = '';
@@ -179,6 +214,121 @@
                 scrollTarget.scrollIntoView({ behavior: 'smooth', block: 'start' });
             }
         }
+
+        var weekFilterControl = document.getElementById('tfp-grades-week-select');
+        var selectedWeek = weekFilterControl ? weekFilterControl.value : 'all';
+        var sectionRanges = {
+            1:[1,3], 2:[4,6], 3:[7,12], 4:[13,18], 5:[19,22], 6:[23,29],
+            7:[30,33], 8:[34,38], 9:[39,41], 10:[42,46], 11:[47,52], 12:[53,58]
+        };
+
+        function gradePercent(letter) {
+            return ({A:95,B:85,C:75,D:65,F:50})[String(letter || '').toUpperCase()] || 0;
+        }
+
+        function filteredMasteryData(source, week) {
+            if (week === 'all') return source;
+            var row = (source.weekly_grades || []).find(function (item) { return String(item.wk) === String(week); });
+            var rows = row ? [row] : [];
+            var scores = [];
+            rows.forEach(function (item) {
+                ['hw','quiz','test'].forEach(function (key) {
+                    if (item[key] && item[key] !== '—') scores.push(gradePercent(item[key]));
+                });
+            });
+            var avg = scores.length ? Math.round(scores.reduce(function(a,b){return a+b;},0) / scores.length) : 0;
+            var quiz = row && row.quiz && row.quiz !== '—' ? gradePercent(row.quiz) : 0;
+            var test = row && row.test && row.test !== '—' ? gradePercent(row.test) : 0;
+            var hw = row && row.hw && row.hw !== '—' ? gradePercent(row.hw) : 0;
+            var copy = Object.assign({}, source);
+            copy.subtitle = 'Week ' + week + ' • Viewing your performance';
+            copy.metrics = {
+                mastery_pct: avg,
+                mastery_sub: scores.length ? (avg >= 85 ? 'Mastered' : 'In Progress') : 'No graded data',
+                concepts_ratio: scores.length ? (avg >= 85 ? '6 of 6' : '0 of 6') : '—',
+                concepts_sub: scores.length ? (avg >= 85 ? 'All concepts mastered' : 'To review') : 'No graded data yet',
+                quiz_avg: quiz,
+                quiz_sub: quiz ? 'Selected week' : 'No graded quiz',
+                test_score: test,
+                test_sub: test ? 'Selected week' : 'No graded test'
+            };
+            copy.weekly_grades = rows;
+            copy.know_well = avg >= 70 ? [{label: source.title, pct: avg}] : [];
+            copy.review_concepts = avg > 0 && avg < 70 ? [{label: source.title, pct: avg, color_class: 'red'}] : [];
+            copy.trends = [
+                {label:'Quiz Avg',pct:quiz,status:quiz ? (quiz>=80?'Strong':'Developing'):'Pending',color_class:quiz>=80?'teal':'mustard'},
+                {label:'Homework Avg',pct:hw,status:hw ? (hw>=80?'Strong':'Developing'):'Pending',color_class:hw>=80?'teal':'mustard'},
+                {label:'Test Avg',pct:test,status:test ? (test>=80?'Strong':'Developing'):'Pending',color_class:test>=80?'teal':'mustard'}
+            ];
+            copy.suggested_review = (source.suggested_review || []).filter(function(item) {
+                return item.text.indexOf('Week ' + week + ' ') === 0;
+            });
+            copy.suggested_review_message = copy.suggested_review.length ? '' : (scores.length ? 'No review suggestions for this week.' : 'No graded data available for this week.');
+            copy.benchmarks = (source.benchmarks || []).map(function(item) {
+                return Object.assign({}, item, {score: scores.length ? avg + '%' : '0%'});
+            });
+            return copy;
+        }
+
+        var overviewCardOriginals = {};
+        function applyWeekToOverview(week) {
+            var cards = document.querySelectorAll('.tfp-section-card');
+            cards.forEach(function(card) {
+                var id = parseInt(card.getAttribute('data-section-index'), 10);
+                var statusWrap = card.querySelector('.tfp-section-card__status-wrap');
+                var badge = card.querySelector('.tfp-section-card__badge');
+                var stats = card.querySelectorAll('.tfp-section-card__stat-val');
+                if (!overviewCardOriginals[id]) {
+                    overviewCardOriginals[id] = {
+                        statusHtml: statusWrap ? statusWrap.innerHTML : '',
+                        badgeText: badge ? badge.textContent : '',
+                        badgeClass: badge ? badge.className : '',
+                        stats: Array.prototype.map.call(stats, function(el){ return el.textContent; })
+                    };
+                }
+                // Never hide sections: the selected week must recalculate every card.
+                card.style.display = '';
+                if (week === 'all') {
+                    var original = overviewCardOriginals[id];
+                    if (statusWrap) statusWrap.innerHTML = original.statusHtml;
+                    if (badge) { badge.textContent = original.badgeText; badge.className = original.badgeClass; }
+                    Array.prototype.forEach.call(stats, function(el, index){ el.textContent = original.stats[index] || '—'; });
+                    return;
+                }
+
+                var detail = allData[id] ? filteredMasteryData(allData[id], week) : null;
+                // A weekly row can exist even when every assessment is ungraded.
+                // Treat the section as started only when the selected week has a scored assessment.
+                var hasWeekData = !!(detail && detail.metrics && detail.metrics.mastery_sub !== 'No graded data');
+                var pct = hasWeekData ? (Number(detail.metrics.mastery_pct) || 0) : 0;
+                var status = !hasWeekData ? 'Not Started' : (pct >= 85 ? 'Good' : 'In Progress');
+                if (statusWrap) {
+                    var fillClass = pct >= 85 ? 'tfp-section-card__progress-fill--teal' : 'tfp-section-card__progress-fill--mustard';
+                    var label = !hasWeekData ? 'Not Started...' : (pct >= 85 ? pct + '%' : 'In Progress...');
+                    statusWrap.innerHTML = '<div class="' + (!hasWeekData ? 'tfp-section-card__not-started' : (pct >= 85 ? 'tfp-section-card__pct' : 'tfp-section-card__in-progress')) + '">' + label + '</div>' +
+                        '<div class="tfp-section-card__progress"><div class="tfp-section-card__progress-fill ' + (hasWeekData ? fillClass : '') + '" style="width:' + (hasWeekData ? pct : 0) + '%"></div></div>';
+                }
+                if (badge) {
+                    badge.textContent = status;
+                    badge.className = 'tfp-section-card__badge tfp-section-card__badge--' + (!hasWeekData ? 'not_started' : (pct >= 85 ? 'good' : 'in_progress'));
+                }
+                if (stats.length) {
+                    var row = hasWeekData ? detail.weekly_grades[0] : null;
+                    stats[0].textContent = row && row.attendance === 'PRE' ? '100' : '—';
+                    stats[1].textContent = '—';
+                    stats[2].textContent = '—';
+                }
+            });
+        }
+
+        document.addEventListener('tfp:grades-week-filter', function(event) {
+            selectedWeek = event.detail && event.detail.week ? event.detail.week : 'all';
+            applyWeekToOverview(selectedWeek);
+            var url = new URL(window.location.href);
+            var currentId = parseInt(url.searchParams.get('mastery') || url.searchParams.get('section') || '0', 10);
+            if (currentId && allData[currentId]) renderMasteryDetail(filteredMasteryData(allData[currentId], selectedWeek));
+        });
+        applyWeekToOverview(selectedWeek);
 
         function renderMasteryDetail(data) {
             // Update Title & Subtitle & Crumb
@@ -267,12 +417,12 @@
             // Suggested Review
             var suggList = document.getElementById('tfpSuggestedReviewItems');
             if (suggList && data.suggested_review) {
-                suggList.innerHTML = data.suggested_review.map(function (sr) {
+                suggList.innerHTML = data.suggested_review.length ? data.suggested_review.map(function (sr) {
                     return '<a href="' + escapeHtml(sr.url) + '" class="tfp-suggested-review__item">' +
                         '<span class="tfp-suggested-review__icon" aria-hidden="true">' + escapeHtml(sr.icon) + '</span>' +
                         '<span class="tfp-suggested-review__text">' + escapeHtml(sr.text) + '</span>' +
                         '</a>';
-                }).join('');
+                }).join('') : '<p class="tfp-week__meeting-empty">' + escapeHtml(data.suggested_review_message || 'No review suggestions are available right now.') + '</p>';
             }
 
             // Weekly Grades Table

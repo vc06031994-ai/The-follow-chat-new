@@ -318,6 +318,9 @@ function tfp_stripe_ajax_complete_order()
     }
 
     $is_course_order = function_exists('tfp_course_cart_cohort_id') && (bool) tfp_course_cart_cohort_id();
+    if ($is_course_order && function_exists('tfp_course_purchase_agreements_signed') && !tfp_course_purchase_agreements_signed(get_current_user_id())) {
+        wp_send_json(array('success' => false, 'message' => __('Please complete and sign both required agreements before payment.', 'tfp-dashboard')), 400);
+    }
 
     if (!tfp_stripe_is_configured()) {
         wp_send_json(array('success' => false, 'message' => __('Payments are not configured yet.', 'tfp-dashboard')), 400);

@@ -29,7 +29,9 @@ function tfp_dashboard_ticket_statuses()
     return [
         'open'     => __('Open', 'tfp-dashboard'),
         'pending'  => __('Pending Reply', 'tfp-dashboard'),
+        'in_progress' => __('In Progress', 'tfp-dashboard'),
         'resolved' => __('Resolved', 'tfp-dashboard'),
+        'closed'   => __('Closed', 'tfp-dashboard'),
     ];
 }
 

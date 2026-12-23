@@ -70,7 +70,7 @@ function tfp_chat_get_last_message($ticket_id)
  */
 function tfp_chat_user_can_access_ticket($ticket_id, $user_id)
 {
-    if (tfp_dashboard_user_is_staff($user_id)) {
+    if (user_can((int) $user_id, 'manage_options')) {
         return true;
     }
 
@@ -92,7 +92,7 @@ function tfp_dashboard_get_visible_tickets($user_id, $status_filter = '')
         'order'          => 'DESC',
     ];
 
-    if (!tfp_dashboard_user_is_staff($user_id)) {
+    if (!user_can((int) $user_id, 'manage_options')) {
         $args['meta_query'] = [
             [
                 'key'   => '_tfp_student_id',

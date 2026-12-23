@@ -92,6 +92,7 @@ function tfp_checkout_ajax_update_quantity()
         'summary' => tfp_checkout_get_summary_array(),
         'cart_html' => $cart_html,
         'summary_html' => $summary_html,
+        'cart_empty' => WC()->cart->is_empty(),
     ]);
 }
 
@@ -132,6 +133,7 @@ function tfp_checkout_ajax_apply_coupon()
         'coupon'  => $coupon,
         'cart_html' => $cart_html,
         'summary_html' => $summary_html,
+        'cart_empty' => WC()->cart->is_empty(),
     ]);
 }
 
@@ -410,6 +412,9 @@ function tfp_checkout_ajax_paypal_capture_order()
     }
 
     $is_course_order = function_exists('tfp_course_cart_cohort_id') && (bool) tfp_course_cart_cohort_id();
+    if ($is_course_order && function_exists('tfp_course_purchase_agreements_signed') && !tfp_course_purchase_agreements_signed(get_current_user_id())) {
+        wp_send_json(['success' => false, 'message' => __('Please complete and sign both required agreements before payment.', 'tfp-dashboard')], 400);
+    }
 
     $paypal_order_id = isset($_POST['order_id']) ? sanitize_text_field(wp_unslash($_POST['order_id'])) : '';
     if (empty($paypal_order_id)) {

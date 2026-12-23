@@ -113,6 +113,24 @@
     color: #d9534f !important;
 }
 
+/* Keep the WooCommerce validation icon clear of the first error line. */
+.tfp-register-form-container .woocommerce-error {
+    position: relative !important;
+    padding: 16px 16px 16px 44px !important;
+    line-height: 1.55 !important;
+}
+
+.tfp-register-form-container .woocommerce-error::before {
+    left: 16px !important;
+    top: 16px !important;
+}
+
+.tfp-register-form-container .woocommerce-error li {
+    margin: 0 !important;
+    padding: 0 !important;
+    line-height: 1.55 !important;
+}
+
 .tfp-register-form-container .woocommerce-error li,
 .tfp-register-form-container .woocommerce-message li {
     margin: 0 !important;

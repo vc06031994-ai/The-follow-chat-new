@@ -901,3 +901,72 @@ font-size: 14px !important;
 font-weight: 500 !important;
 line-height: 130% !important; 
 }
+/* Empty cart state — aligned to the checkout wizard Figma design. */
+.tfp-checkout-page-wrap.has-empty-cart .tfp-checkout-layout {
+    grid-template-columns: minmax(0, 492px) minmax(0, 1fr);
+    gap: 32px;
+}
+
+.tfp-checkout-page-wrap.has-empty-cart .tfp-checkout-main-column {
+    width: 100%;
+    max-width: 492px;
+}
+
+.tfp-checkout-empty-cart-card {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 251px;
+    padding: 48px 24px 32px;
+    display: flex !important;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    text-align: center;
+    background: #FFFFFF;
+    border: 1px solid #D1D1D1;
+    border-radius: 9px;
+}
+
+.tfp-checkout-empty-cart-icon {
+    display: block;
+    width: 48px;
+    height: 48px;
+    flex: 0 0 48px;
+    margin: 0 0 16px;
+}
+
+.tfp-checkout-empty-cart-card h2 {
+    margin: 0 0 4px !important;
+    color: #151411;
+    font-family: var(--tfp-dash-font) !important;
+    font-size: 24px !important;
+    font-weight: 700 !important;
+    line-height: 130% !important;
+}
+
+.tfp-checkout-empty-cart-card p {
+    margin: 0 0 18px !important;
+    color: #151411;
+    font-family: var(--tfp-dash-font-alt);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 180%;
+}
+
+
+@media (max-width: 980px) {
+    .tfp-checkout-page-wrap.has-empty-cart .tfp-checkout-layout {
+        grid-template-columns: minmax(0, 492px);
+    }
+}
+
+@media (max-width: 620px) {
+    .tfp-checkout-page-wrap.has-empty-cart .tfp-checkout-main-column {
+        max-width: none;
+    }
+
+    .tfp-checkout-empty-cart-card {
+        min-height: 230px;
+        padding: 40px 18px 28px;
+    }
+}

@@ -105,7 +105,8 @@ function tfp_week_save_homework_answer($user_id, $lesson_id, $question_id, $answ
     // enforced server-side; the browser UI alone is not an authorization
     // boundary.
     $week_progress = tfp_ld_get_week_progress($user_id, $lesson_id);
-    if (!empty($week_progress['homework'])) {
+    // Submitted answers remain read-only for students; administrators may edit for QA.
+    if (!empty($week_progress['homework']) && !user_can($user_id, 'manage_options')) {
         return false;
     }
 

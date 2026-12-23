@@ -817,3 +817,11 @@
 .select2-container--default.select2-container--open .select2-selection--single .select2-selection__arrow b {
     transform: translate(-50%, -50%) rotate(180deg) !important;
 }
+
+/* Keep the conversation thread hidden until a real ticket is selected. */
+.tfp-dash-chatpanel__thread[hidden] {
+    display: none !important;
+}
+
+.tfp-dash-support-guidance{margin:0;padding:10px 12px;border-radius:8px;background:#f1f4f4;color:#4b5556;font-size:12px;line-height:1.5}
+.tfp-dash-support-guidance a{color:#006970;font-weight:650;text-decoration:underline}

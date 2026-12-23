@@ -354,6 +354,7 @@
                 var input = card.querySelector('[data-agreement-signature="' + key + '"]');
                 var button = card.querySelector('[data-agreement-sign="' + key + '"]');
                 var status = card.querySelector('[data-agreement-status="' + key + '"]');
+                var content = card.querySelector('.tfp-course-agreement-content');
 
                 if (!item) {
                     if (button) { button.disabled = true; }
@@ -361,13 +362,17 @@
                 }
 
                 var signed = item.status === 'signed';
+                var hasApprovedContent = !!(item.content && item.content.trim());
+                if (content) {
+                    content.textContent = hasApprovedContent ? item.content : 'This agreement is not available yet. Please contact the program administrator.';
+                }
                 card.classList.toggle('is-signed', signed);
                 if (input) {
-                    input.disabled = signed;
+                    input.disabled = signed || !hasApprovedContent;
                     if (signed) { input.value = 'Signed'; }
                 }
                 if (button) {
-                    button.disabled = signed;
+                    button.disabled = signed || !hasApprovedContent;
                     button.textContent = signed ? 'Signed' : (key === 'nda' ? 'Sign NDA' : 'Sign Course Agreement');
                 }
                 if (status) {
@@ -380,8 +385,8 @@
         }
 
         function updateAgreementContinue() {
-            var ready = purchaseAgreements.length === 2 &&
-                purchaseAgreements.every(function (item) { return item.status === 'signed'; });
+            var ready = !CC.purchaseAgreementsEnabled || (purchaseAgreements.length === 2 &&
+                purchaseAgreements.every(function (item) { return item.status === 'signed'; }));
             var btn = document.querySelector('.tfp-course-continue-agreements');
             if (btn) { btn.disabled = !ready; }
             var tab = checkoutModal && checkoutModal.querySelector('.tfp-checkout-step-tab[data-step-link="contact"]');
@@ -740,8 +745,12 @@
             if (reviewContinue) {
                 event.preventDefault();
                 showCourseView('wizard');
-                renderPurchaseAgreements();
-                setActiveStep('agreements');
+                if (CC.purchaseAgreementsEnabled) {
+                    renderPurchaseAgreements();
+                    setActiveStep('agreements');
+                } else {
+                    setActiveStep('contact');
+                }
                 return;
             }
 

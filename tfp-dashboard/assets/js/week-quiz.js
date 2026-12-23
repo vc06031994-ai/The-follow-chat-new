@@ -52,9 +52,20 @@
         }
 
         function showReview(index) {
+            if (index < 0 || index >= reviewItems.length) return;
             activeReviewIndex = index;
             reviewItems.forEach(function (el) {
                 el.hidden = (parseInt(el.getAttribute('data-index'), 10) !== index);
+            });
+            var reviewRail = quizWrap.querySelector('.tfp-quiz-review-rail');
+            if (reviewRail) {
+                var progress = reviewItems.length ? ((index + 1) / reviewItems.length) * 100 : 0;
+                reviewRail.style.setProperty('--tfp-quiz-rail-progress', progress + '%');
+            }
+            quizWrap.querySelectorAll('.tfp-quiz-review-rail-btn').forEach(function (btn) {
+                var active = parseInt(btn.getAttribute('data-review-index'), 10) === index;
+                btn.classList.toggle('is-active', active);
+                btn.setAttribute('aria-current', active ? 'step' : 'false');
             });
         }
 
@@ -67,15 +78,20 @@
                 body.append(k, data[k]);
             }
 
-            fetch(tfpWeekSettings.ajaxUrl, {
+            return fetch(tfpWeekSettings.ajaxUrl, {
                 method: 'POST',
                 body: body
             })
                 .then(function (r) { return r.json(); })
-                .then(onDone)
+                .then(function (res) {
+                    if (typeof onDone === 'function') onDone(res);
+                    return res;
+                })
                 .catch(function (err) {
                     console.error(err);
-                    onDone({ success: false, message: tfpWeekSettings.networkError || 'A network error occurred.' });
+                    var failure = { success: false, message: tfpWeekSettings.networkError || 'A network error occurred.' };
+                    if (typeof onDone === 'function') onDone(failure);
+                    return failure;
                 });
         }
 
@@ -100,14 +116,39 @@
             btn.addEventListener('click', function () { showQuestion(activeQuestionIndex + 1); });
         });
 
-        // --- Auto-save on answer change (silent, no indicator) -------------
+        // --- Auto-save on answer change (ordered per question) -------------
+        // Keep a promise chain per question so rapid answer changes cannot
+        // finish out of order and overwrite the student's latest selection.
+        var answerSaveQueues = {};
+
+        function queueAnswerSave(questionId, selectedIndex) {
+            var previous = answerSaveQueues[questionId] || Promise.resolve();
+
+            answerSaveQueues[questionId] = previous
+                .catch(function () { return null; })
+                .then(function () {
+                    return post('tfp_week_save_quiz_answer', {
+                        question_id: questionId,
+                        selected_index: selectedIndex
+                    });
+                })
+                .then(function (res) {
+                    if (!res || !res.success) {
+                        throw new Error((res && res.message) || 'Could not save your answer.');
+                    }
+                    return res;
+                });
+
+            return answerSaveQueues[questionId];
+        }
+
         qContainers.forEach(function (container) {
             var qId = container.getAttribute('data-question-id');
             container.querySelectorAll('input[type="radio"]').forEach(function (input) {
                 input.addEventListener('change', function () {
                     if (hasResult) return;
-                    post('tfp_week_save_quiz_answer', { question_id: qId, selected_index: input.value }, function () {
-                        // Silently persisted — resume-safe.
+                    queueAnswerSave(qId, input.value).catch(function (err) {
+                        console.error('Quiz answer auto-save failed:', err);
                     });
                 });
             });
@@ -117,19 +158,45 @@
         var submitBtn = quizWrap.querySelector('.tfp-quiz-submit-btn');
         if (submitBtn) {
             submitBtn.addEventListener('click', function () {
+                if (submitBtn.disabled || hasResult) return;
+
                 var original = submitBtn.textContent;
                 submitBtn.textContent = tfpWeekSettings.submittingText || 'Submitting...';
                 submitBtn.disabled = true;
 
-                post('tfp_week_submit_quiz', {}, function (res) {
-                    if (res.success) {
-                        window.location.reload(); // server-rendered result appears
-                    } else {
-                        alert(res.message || tfpWeekSettings.submitError || 'Error submitting quiz.');
+                // Flush every currently selected answer before asking the
+                // server to grade. This removes the first-click race where
+                // the final radio change is still being auto-saved.
+                var flushPromises = [];
+
+                qContainers.forEach(function (container) {
+                    var selected = container.querySelector('input[type="radio"]:checked');
+                    if (!selected) return;
+
+                    var questionId = container.getAttribute('data-question-id');
+                    flushPromises.push(queueAnswerSave(questionId, selected.value));
+                });
+
+                Promise.all(flushPromises)
+                    .then(function () {
+                        return post('tfp_week_submit_quiz', {});
+                    })
+                    .then(function (res) {
+                        if (res && res.success) {
+                            window.location.reload(); // server-rendered result appears
+                            return;
+                        }
+
+                        alert((res && res.message) || tfpWeekSettings.submitError || 'Error submitting quiz.');
                         submitBtn.textContent = original;
                         submitBtn.disabled = false;
-                    }
-                });
+                    })
+                    .catch(function (err) {
+                        console.error('Quiz submission failed:', err);
+                        alert((err && err.message) || tfpWeekSettings.submitError || 'Could not save all answers. Please try again.');
+                        submitBtn.textContent = original;
+                        submitBtn.disabled = false;
+                    });
             });
         }
 
@@ -143,6 +210,12 @@
         }
 
         // --- Review navigation ---------------------------------------------
+        quizWrap.querySelectorAll('.tfp-quiz-review-rail-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                showReview(parseInt(btn.getAttribute('data-review-index'), 10));
+            });
+        });
+
         quizWrap.querySelectorAll('.tfp-quiz-review-prev').forEach(function (btn) {
             btn.addEventListener('click', function () { showReview(activeReviewIndex - 1); });
         });

@@ -56,11 +56,11 @@ function tfp_facilitator_meetings_schedule($schedule)
         'sat' => 6,
     ];
 
-    if (preg_match("/\x08(sunday|sun|monday|mon|tuesday|tue|wednesday|wed|thursday|thu|friday|fri|saturday|sat)\x08/i", $schedule, $m)) {
+    if (preg_match('/\b(sunday|sun|monday|mon|tuesday|tue|wednesday|wed|thursday|thu|friday|fri|saturday|sat)\b/i', $schedule, $m)) {
         $out['weekday'] = $days[strtolower($m[1])] ?? 0;
     }
 
-    if (preg_match("/(d{1,2})(?::(d{2}))?s*:?s*(am|pm)\x08/i", $schedule, $m)) {
+    if (preg_match('/(\d{1,2})(?::(\d{2}))?\s*:?\s*(am|pm)\b/i', $schedule, $m)) {
         $out['time'] = max(1, min(12, (int) $m[1])) . ':' . (isset($m[2]) && $m[2] !== '' ? str_pad($m[2], 2, '0', STR_PAD_LEFT) : '00') . ' ' . strtoupper($m[3]);
     }
 
@@ -80,7 +80,7 @@ function tfp_facilitator_meetings_schedule($schedule)
         'utc' => ['UTC', 'UTC'],
         'gmt' => ['UTC', 'UTC'],
     ] as $needle => $zone) {
-        if (preg_match("/\x08" . preg_quote($needle, '/') . "\x08/i", $schedule)) {
+        if (preg_match('/\b' . preg_quote($needle, '/') . '\b/i', $schedule)) {
             $out['timezone'] = new DateTimeZone($zone[0]);
             $out['label'] = $zone[1];
             break;
@@ -102,7 +102,7 @@ function tfp_facilitator_meetings_timestamp($start_date, $schedule, $week_index)
         $days_until = ($parts['weekday'] - (int) $date->format('w') + 7) % 7;
         $date = $date->modify('+' . $days_until . ' days')->modify('+' . max(0, (int) $week_index) . ' weeks');
 
-        if (preg_match('/^(d{1,2}):(d{2})s+(AM|PM)$/', $parts['time'], $m)) {
+        if (preg_match('/^(\d{1,2}):(\d{2})\s+(AM|PM)$/', $parts['time'], $m)) {
             $hour = (int) $m[1];
             if (strtoupper($m[3]) === 'PM' && $hour < 12)
                 $hour += 12;
@@ -185,7 +185,7 @@ function tfp_facilitator_meetings_attendance($student_ids, $lesson_id)
 function tfp_facilitator_meetings_status($timestamp, $attendance = null, $now = null)
 {
     $timestamp = (int) $timestamp;
-    $now = $now !== null ? (int) $now : current_time('timestamp');
+    $now = $now !== null ? (int) $now : current_time('timestamp', true);
 
     if ($timestamp > $now) {
         return 'upcoming';
@@ -277,12 +277,35 @@ function tfp_facilitator_meetings_requests($args = [])
         'cohort_id' => 0,
     ]);
 
-    $meta_query = ['relation' => 'AND'];
+    // Restrict every request query to cohorts assigned to the current facilitator.
+    // This prevents the "All Cohorts" view from exposing other facilitators' requests.
+    $allowed_cohort_ids = array_values(array_filter(array_map(
+        'absint',
+        wp_list_pluck(tf_facilitator_meetings_cohorts_safe(), 'ID')
+    )));
+
+    if (!$allowed_cohort_ids) {
+        return [];
+    }
+
+    $requested_cohort_id = absint($args['cohort_id']);
+    if ($requested_cohort_id && !in_array($requested_cohort_id, $allowed_cohort_ids, true)) {
+        return [];
+    }
+
+    $meta_query = [
+        'relation' => 'AND',
+        [
+            'key' => '_tfp_request_cohort_id',
+            'value' => $requested_cohort_id ? [$requested_cohort_id] : $allowed_cohort_ids,
+            'compare' => 'IN',
+            'type' => 'NUMERIC',
+        ],
+    ];
 
     foreach ([
         '_tfp_request_status' => $args['status'],
         '_tfp_request_type' => $args['type'],
-        '_tfp_request_cohort_id' => $args['cohort_id'],
     ] as $key => $value) {
         if ($value !== '' && $value !== 0) {
             $meta_query[] = [
@@ -319,7 +342,9 @@ function tfp_facilitator_meetings_requests($args = [])
             'student_id' => $student_id,
             'cohort_id' => $cohort_id,
             'cohort' => $cohort_id ? wp_strip_all_tags(get_the_title($cohort_id)) : '—',
-            'date' => $date && strtotime($date) ? wp_date('M j, Y, g:i A', strtotime($date)) : '—',
+            'date' => $date && strtotime($date)
+                ? wp_date('M j, Y, g:i A', (new DateTimeImmutable($date, new DateTimeZone('UTC')))->getTimestamp(), wp_timezone())
+                : '—',
             'reason' => (string) get_post_meta($post->ID, '_tfp_request_reason', true),
             'status' => $status ?: 'needs_review',
             'status_label' => tfp_facilitator_meetings_request_label($status ?: 'needs_review'),
@@ -351,7 +376,16 @@ function tfp_facilitator_meetings_create_request()
         wp_send_json_error(['message' => __('Please select a valid active cohort.', 'tfp-dashboard')], 400);
     }
 
-    if (!$date || strtotime($date) === false || $reason === '') {
+    // Interpret datetime-local input in the WordPress site timezone, then store UTC.
+    $request_datetime = $date
+        ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i', $date, wp_timezone())
+        : false;
+    $date_errors = DateTimeImmutable::getLastErrors();
+    if (
+        !$request_datetime
+        || ($date_errors && ($date_errors['warning_count'] || $date_errors['error_count']))
+        || $reason === ''
+    ) {
         wp_send_json_error(['message' => __('Please provide a valid date and reason.', 'tfp-dashboard')], 400);
     }
 
@@ -385,7 +419,7 @@ function tfp_facilitator_meetings_create_request()
     update_post_meta($request_id, '_tfp_requester_id', get_current_user_id());
     update_post_meta($request_id, '_tfp_request_student_id', $student_id);
     update_post_meta($request_id, '_tfp_request_cohort_id', $cohort_id);
-    update_post_meta($request_id, '_tfp_request_date', gmdate('Y-m-d H:i:s', strtotime($date)));
+    update_post_meta($request_id, '_tfp_request_date', $request_datetime->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s'));
     update_post_meta($request_id, '_tfp_request_reason', $reason);
     update_post_meta($request_id, '_tfp_request_status', 'needs_review');
 
@@ -431,6 +465,1344 @@ function tfp_facilitator_meetings_url($args = [])
     return $args ? add_query_arg($args, $url) : $url;
 }
 
+
+/**
+ * Render the cohort-specific weekly dashboard inside the existing Meetings route.
+ * All values are resolved from the assigned cohort, LearnDash lessons and saved student progress.
+ */
+/**
+ * Render the cohort-specific weekly dashboard using the existing facilitator data services.
+ * The markup follows Figma node 1172:785; no static sample/student data is used.
+ */
+
+/**
+ * Render the week-level attendance workspace shown in the Facilitator Course View.
+ * Existing attendance meta and audit-history helpers are reused without changing
+ * the storage format used by the student profile attendance editor.
+ */
+function tfp_facilitator_meetings_render_attendance($cohort, $course_id, $weeks, $week_number, $lesson, $students)
+{
+    $base_url = tfp_facilitator_meetings_url();
+    $page_url = add_query_arg([
+        'tfp_meeting_cohort_id' => (int) $cohort->ID,
+        'tfp_meeting_week' => (int) $week_number,
+        'tfp_meeting_view' => 'attendance',
+    ], $base_url);
+    $back_url = remove_query_arg(['tfp_meeting_cohort_id', 'tfp_meeting_week', 'tfp_meeting_student_page', 'tfp_meeting_view'], $base_url);
+    $saved_message = '';
+    $error_message = '';
+
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['tfp_meeting_save_attendance'])) {
+        if (!isset($_POST['tfp_meeting_attendance_nonce']) || !wp_verify_nonce(
+            sanitize_text_field(wp_unslash($_POST['tfp_meeting_attendance_nonce'])),
+            'tfp_meeting_attendance_' . (int) $cohort->ID . '_' . (int) $lesson->ID
+        )) {
+            $error_message = __('Security check failed. Please refresh and try again.', 'tfp-dashboard');
+        } elseif (!$lesson || !in_array((int) $lesson->ID, array_map('absint', wp_list_pluck($weeks, 'ID')), true)) {
+            $error_message = __('The selected session is not valid for this course.', 'tfp-dashboard');
+        } else {
+            $choices = isset($_POST['attendance_choice']) && is_array($_POST['attendance_choice'])
+                ? wp_unslash($_POST['attendance_choice'])
+                : [];
+            $notes = isset($_POST['attendance_note']) && is_array($_POST['attendance_note'])
+                ? wp_unslash($_POST['attendance_note'])
+                : [];
+            $allowed_students = array_fill_keys(array_map('absint', $students), true);
+            $saved_count = 0;
+            $author_id = get_current_user_id();
+            $updated_at = current_time('mysql');
+
+            foreach ($allowed_students as $student_id => $_allowed) {
+                $previous = function_exists('tfp_facilitator_student_attendance')
+                    ? tfp_facilitator_student_attendance($student_id, (int) $lesson->ID)
+                    : [];
+                $previous_status = strtoupper((string) ($previous['status'] ?? ''));
+                $raw_choice = $choices[$student_id] ?? '';
+                $raw_note = $notes[$student_id] ?? '';
+                $choice = is_scalar($raw_choice) ? sanitize_key((string) $raw_choice) : '';
+                $note = is_scalar($raw_note) ? sanitize_textarea_field((string) $raw_note) : '';
+
+                // Preserve an existing excused absence unless the facilitator changes the selection.
+                if ($choice === 'P') {
+                    $status = 'P';
+                } elseif ($choice === 'A') {
+                    $status = $previous_status === 'EA' ? 'EA' : 'UA';
+                } else {
+                    $status = in_array($previous_status, ['P', 'EA', 'UA'], true) ? $previous_status : '';
+                }
+
+                if ($status === '') {
+                    continue;
+                }
+
+                $previous_note = (string) ($previous['note'] ?? '');
+                if ($previous_status === $status && $previous_note === $note) {
+                    continue;
+                }
+
+                $current = [
+                    'status' => $status,
+                    'note' => $note,
+                    'updated_at' => $updated_at,
+                    'author_id' => $author_id,
+                ];
+
+                if (function_exists('tfp_facilitator_student_attendance_history')) {
+                    $history = tfp_facilitator_student_attendance_history($student_id, (int) $lesson->ID);
+                    $history[] = [
+                        'action' => $previous_status === '' ? 'created' : 'updated',
+                        'old_status' => $previous_status,
+                        'old_note' => $previous_note,
+                        'status' => $status,
+                        'note' => $note,
+                        'changed_at' => $updated_at,
+                        'author_id' => $author_id,
+                    ];
+                    update_user_meta($student_id, tfp_facilitator_student_attendance_history_key((int) $lesson->ID), $history);
+                }
+
+                update_user_meta($student_id, tfp_facilitator_student_attendance_key((int) $lesson->ID), $current);
+                $saved_count++;
+            }
+
+            $saved_message = sprintf(
+                _n('%d attendance record updated.', '%d attendance records updated.', $saved_count, 'tfp-dashboard'),
+                $saved_count
+            );
+        }
+    }
+
+    $course_title = get_the_title($course_id);
+    $student_rows = [];
+    foreach ($students as $student_id) {
+        $student = get_userdata($student_id);
+        if (!$student) {
+            continue;
+        }
+        $record = function_exists('tfp_facilitator_student_attendance')
+            ? tfp_facilitator_student_attendance($student_id, (int) $lesson->ID)
+            : [];
+        $status = strtoupper((string) ($record['status'] ?? ''));
+        $choice = $status === 'P' ? 'P' : (in_array($status, ['EA', 'UA'], true) ? 'A' : '');
+        $student_rows[] = [
+            'id' => (int) $student_id,
+            'name' => $student->display_name ?: $student->user_email,
+            'choice' => $choice,
+            'note' => (string) ($record['note'] ?? ''),
+        ];
+    }
+    usort($student_rows, static function ($a, $b) {
+        return strcasecmp($a['name'], $b['name']);
+    });
+
+    $homework_url = add_query_arg([
+        'tfp_homework_course' => (int) $course_id,
+        'tfp_homework_cohort_filter' => (int) $cohort->ID,
+    ], tfp_dashboard_get_url('tfp-dashboard-facilitator-homework'));
+    $tests_url = tfp_facilitator_meetings_session_url((int) $cohort->ID, (int) $week_number, 'tests');
+    ?>
+    <div class="tfp-course-attendance-page" data-tfp-course-attendance>
+        <button type="button" class="tfp-dash-pageheader__mobile-toggle" data-tfp-sidebar-toggle aria-label="<?php esc_attr_e('Open facilitator menu', 'tfp-dashboard'); ?>"><?php echo tfp_dashboard_icon('toggle'); ?></button>
+
+        <nav class="tfp-course-attendance-breadcrumb" aria-label="<?php esc_attr_e('Breadcrumb', 'tfp-dashboard'); ?>">
+            <a href="<?php echo esc_url(tfp_dashboard_get_url('tfp-dashboard-facilitator-home')); ?>"><?php esc_html_e('Facilitator', 'tfp-dashboard'); ?></a>
+            <span>/</span>
+            <a href="<?php echo esc_url(add_query_arg(['tfp_meeting_tab' => 'upcoming'], $base_url)); ?>"><?php esc_html_e('Meetings', 'tfp-dashboard'); ?></a>
+            <span>/</span>
+            <a href="<?php echo esc_url(add_query_arg(['tfp_meeting_cohort_id' => (int) $cohort->ID, 'tfp_meeting_week' => (int) $week_number], $base_url)); ?>"><?php echo esc_html($cohort->post_title); ?></a>
+            <span>/</span>
+            <strong><?php echo esc_html(sprintf(__('Week %d Session', 'tfp-dashboard'), $week_number)); ?></strong>
+        </nav>
+
+        <header class="tfp-course-attendance-header">
+            <div>
+                <h1><?php echo esc_html($cohort->post_title); ?></h1>
+                <p><?php echo esc_html($course_title); ?></p>
+            </div>
+            <a href="<?php echo esc_url($back_url); ?>" class="tfp-dash-btn tfp-dash-btn--primary"><span aria-hidden="true">↩</span><?php esc_html_e('Back to All Meetings', 'tfp-dashboard'); ?></a>
+        </header>
+
+        <nav class="tfp-course-view-tabs" aria-label="<?php esc_attr_e('Course view sections', 'tfp-dashboard'); ?>">
+            <a class="is-active" href="<?php echo esc_url($page_url); ?>" aria-current="page"><?php esc_html_e('Attendance', 'tfp-dashboard'); ?></a>
+            <a href="<?php echo esc_url($homework_url); ?>"><?php esc_html_e('Homework', 'tfp-dashboard'); ?></a>
+            <a href="<?php echo esc_url($tests_url); ?>"><?php esc_html_e('Tests', 'tfp-dashboard'); ?></a>
+            <a href="<?php echo esc_url(tfp_facilitator_meetings_session_url((int) $cohort->ID, $week_number, 'exercise')); ?>"><?php esc_html_e('Exercises', 'tfp-dashboard'); ?></a>
+            <a href="<?php echo esc_url(tfp_facilitator_meetings_session_url((int) $cohort->ID, $week_number, 'notes')); ?>"><?php esc_html_e('Notes', 'tfp-dashboard'); ?></a>
+        </nav>
+
+        <?php if ($saved_message !== ''): ?><div class="tfp-course-attendance-notice is-success" role="status"><?php echo esc_html($saved_message); ?></div><?php endif; ?>
+        <?php if ($error_message !== ''): ?><div class="tfp-course-attendance-notice is-error" role="alert"><?php echo esc_html($error_message); ?></div><?php endif; ?>
+
+        <form method="post" action="<?php echo esc_url($page_url); ?>" class="tfp-course-attendance-card" data-tfp-attendance-form>
+            <input type="hidden" name="tfp_meeting_save_attendance" value="1">
+            <?php wp_nonce_field('tfp_meeting_attendance_' . (int) $cohort->ID . '_' . (int) $lesson->ID, 'tfp_meeting_attendance_nonce'); ?>
+            <div class="tfp-course-attendance-card__head">
+                <h2><?php esc_html_e('Attendance', 'tfp-dashboard'); ?></h2>
+                <label class="tfp-course-attendance-search">
+                    <span class="screen-reader-text"><?php esc_html_e('Search by name', 'tfp-dashboard'); ?></span>
+                    <?php echo tfp_dashboard_icon('search'); ?>
+                    <input type="search" placeholder="<?php esc_attr_e('Search by Name', 'tfp-dashboard'); ?>" data-tfp-attendance-search>
+                </label>
+            </div>
+
+            <div class="tfp-course-attendance-table-wrap">
+                <table class="tfp-course-attendance-table">
+                    <thead><tr>
+                        <th scope="col"><?php esc_html_e('Disciples', 'tfp-dashboard'); ?></th>
+                        <th scope="col"><?php esc_html_e('Mark Status', 'tfp-dashboard'); ?></th>
+                        <th scope="col"><?php esc_html_e('Session Notes', 'tfp-dashboard'); ?></th>
+                    </tr></thead>
+                    <tbody>
+                    <?php foreach ($student_rows as $row): ?>
+                        <tr data-tfp-attendance-row data-student-name="<?php echo esc_attr(strtolower($row['name'])); ?>">
+                            <td class="tfp-course-attendance-student"><?php echo esc_html($row['name']); ?></td>
+                            <td>
+                                <div class="tfp-attendance-choice" role="group" aria-label="<?php echo esc_attr(sprintf(__('Attendance status for %s', 'tfp-dashboard'), $row['name'])); ?>">
+                                    <button type="button" class="tfp-attendance-choice__button is-present <?php echo $row['choice'] === 'P' ? 'is-selected' : ''; ?>" data-tfp-attendance-choice="P" aria-pressed="<?php echo $row['choice'] === 'P' ? 'true' : 'false'; ?>"><?php esc_html_e('Present', 'tfp-dashboard'); ?></button>
+                                    <button type="button" class="tfp-attendance-choice__button is-absent <?php echo $row['choice'] === 'A' ? 'is-selected' : ''; ?>" data-tfp-attendance-choice="A" aria-pressed="<?php echo $row['choice'] === 'A' ? 'true' : 'false'; ?>"><?php esc_html_e('Absent', 'tfp-dashboard'); ?></button>
+                                    <input type="hidden" name="attendance_choice[<?php echo esc_attr($row['id']); ?>]" value="<?php echo esc_attr($row['choice']); ?>" data-tfp-attendance-value>
+                                </div>
+                            </td>
+                            <td><input class="tfp-course-attendance-note" type="text" name="attendance_note[<?php echo esc_attr($row['id']); ?>]" value="<?php echo esc_attr($row['note']); ?>" placeholder="<?php esc_attr_e('Add session notes for this disciple', 'tfp-dashboard'); ?>"></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    <?php if (!$student_rows): ?><tr><td colspan="3"><div class="tfp-facilitator-empty"><?php esc_html_e('No disciples are assigned to this cohort.', 'tfp-dashboard'); ?></div></td></tr><?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
+
+            <footer class="tfp-course-attendance-card__footer">
+                <span><?php echo esc_html(sprintf(_n('%d disciple', '%d disciples', count($student_rows), 'tfp-dashboard'), count($student_rows))); ?></span>
+                <div>
+                    <button type="submit" class="tfp-dash-btn tfp-dash-btn--secondary"><?php esc_html_e('Save Attendance', 'tfp-dashboard'); ?></button>
+                    <a href="<?php echo esc_url($homework_url); ?>" class="tfp-dash-btn tfp-dash-btn--primary"><?php esc_html_e('Next: Open Homework', 'tfp-dashboard'); ?> <span aria-hidden="true">➜</span></a>
+                </div>
+            </footer>
+        </form>
+    </div>
+    <?php
+}
+
+
+
+/**
+ * Render the cohort/week homework review using the existing LearnDash answers
+ * and facilitator review records. No separate homework data is created.
+ */
+function tfp_facilitator_meetings_render_session_homework($cohort, $week_number)
+{
+    $cohort_id = absint($cohort->ID);
+    $course_id = absint(get_post_meta($cohort_id, '_related_course', true));
+    $weeks = $course_id && function_exists('tfp_ld_get_weeks') ? array_values((array) tfp_ld_get_weeks($course_id)) : [];
+    $week_number = max(1, absint($week_number));
+    $lesson = $weeks[$week_number - 1] ?? null;
+
+    if (!$lesson instanceof WP_Post) {
+        wp_die(esc_html__('The selected course week could not be found.', 'tfp-dashboard'), '', ['response' => 404]);
+    }
+
+    $student_ids = function_exists('tfp_facilitator_cohort_students')
+        ? array_values(array_unique(array_map('absint', (array) tfp_facilitator_cohort_students($cohort_id))))
+        : [];
+    $questions = function_exists('tfp_week_get_homework_questions')
+        ? tfp_week_get_homework_questions((int) $lesson->ID, false)
+        : [];
+    $students = [];
+    $question_stats = [];
+
+    foreach ($questions as $index => $question) {
+        $question_id = sanitize_key((string) ($question['id'] ?? ''));
+        if (!$question_id) {
+            continue;
+        }
+        $question_stats[$question_id] = [
+            'index' => (int) $index,
+            'prompt' => (string) ($question['prompt'] ?? ''),
+            'wrong' => 0,
+            'answered' => 0,
+            'percent' => null,
+        ];
+    }
+
+    foreach ($student_ids as $student_id) {
+        $user = get_userdata($student_id);
+        if (!$user) {
+            continue;
+        }
+        $answers = function_exists('tfp_week_get_homework_answers')
+            ? (array) tfp_week_get_homework_answers($student_id, (int) $lesson->ID)
+            : [];
+        $review = function_exists('tfp_facilitator_homework_review_data')
+            ? tfp_facilitator_homework_review_data($student_id, (int) $lesson->ID)
+            : ['questions' => []];
+        $student_questions = [];
+
+        foreach ($questions as $index => $question) {
+            $question_id = sanitize_key((string) ($question['id'] ?? ''));
+            if (!$question_id) {
+                continue;
+            }
+            $answer = isset($answers[$question_id]) && is_array($answers[$question_id]) ? $answers[$question_id] : [];
+            $has_answer = function_exists('tfp_week_is_question_answered')
+                ? tfp_week_is_question_answered($question, $answer)
+                : !empty($answer);
+            $answer_text = function_exists('tfp_facilitator_homework_question_answer')
+                ? tfp_facilitator_homework_question_answer($question, $answer)
+                : trim((string) ($answer['text'] ?? ''));
+            $review_item = isset($review['questions'][$question_id]) && is_array($review['questions'][$question_id])
+                ? $review['questions'][$question_id]
+                : [];
+            $decision = sanitize_key((string) ($review_item['decision'] ?? ''));
+            $is_wrong = $decision === 'incorrect';
+            $can_auto_grade = ($question['type'] ?? '') === 'multiple_choice'
+                && $has_answer
+                && function_exists('tfp_week_is_homework_answer_correct');
+            if ($decision !== '' || $can_auto_grade) {
+                if ($can_auto_grade && $decision === '') {
+                    $is_wrong = !tfp_week_is_homework_answer_correct($question, $answer);
+                }
+                if ($has_answer && isset($question_stats[$question_id])) {
+                    $question_stats[$question_id]['answered']++;
+                    if ($is_wrong) {
+                        $question_stats[$question_id]['wrong']++;
+                    }
+                }
+            }
+            $student_questions[$question_id] = [
+                'answer' => $has_answer ? $answer_text : __('Not submitted', 'tfp-dashboard'),
+                'has_answer' => (bool) $has_answer,
+                'decision' => $decision,
+                'feedback' => (string) ($review_item['feedback'] ?? ''),
+                'mastery' => isset($review_item['mastery']) && is_array($review_item['mastery']) ? $review_item['mastery'] : [],
+            ];
+        }
+
+        $students[] = [
+            'id' => $student_id,
+            'name' => $user->display_name ?: $user->user_email,
+            'questions' => $student_questions,
+        ];
+    }
+
+
+    foreach ($question_stats as &$stat) {
+        $stat['percent'] = $stat['answered'] > 0 ? (int) round(($stat['wrong'] / $stat['answered']) * 100) : null;
+    }
+    unset($stat);
+
+    $base_url = tfp_facilitator_meetings_url();
+    $attendance_url = add_query_arg([
+        'tfp_meeting_cohort_id' => $cohort_id,
+        'tfp_meeting_week' => $week_number,
+        'tfp_meeting_session_view' => 'attendance',
+    ], $base_url);
+    $all_meetings_url = remove_query_arg(
+        ['tfp_meeting_cohort_id', 'tfp_meeting_week', 'tfp_meeting_session_view', 'tfp_meeting_student_page'],
+        $base_url
+    );
+    $tests_url = tfp_facilitator_meetings_session_url($cohort_id, $week_number, 'tests');
+    $first_student = !empty($students) ? (string) $students[0]['id'] : '';
+    $first_question = !empty($questions) ? sanitize_key((string) ($questions[0]['id'] ?? '')) : '';
+    $nonce = wp_create_nonce('tfp_facilitator_student_ajax');
+    $question_payload = [];
+    foreach ($questions as $index => $question) {
+        $question_id = sanitize_key((string) ($question['id'] ?? ''));
+        if (!$question_id) {
+            continue;
+        }
+        $correct_answer = function_exists('tfp_facilitator_homework_correct_answer') ? tfp_facilitator_homework_correct_answer($question) : '';
+        $explanation = function_exists('tfp_facilitator_homework_question_explanation') ? tfp_facilitator_homework_question_explanation($question) : '';
+        $scripture = function_exists('tfp_facilitator_homework_question_scripture') ? tfp_facilitator_homework_question_scripture($question) : '';
+
+        $question_payload[] = [
+            'id' => $question_id,
+            'number' => $index + 1,
+            'prompt' => (string) ($question['prompt'] ?? ''),
+            'correct' => $correct_answer,
+            'explanation' => $explanation,
+            'scripture' => $scripture,
+            'wrong' => $question_stats[$question_id]['wrong'] ?? 0,
+            'answered' => $question_stats[$question_id]['answered'] ?? 0,
+            'percent' => $question_stats[$question_id]['percent'] ?? null,
+        ];
+    }
+    ?>
+    <div class="tfp-meeting-homework-page" data-tfp-session-homework
+        data-cohort-id="<?php echo esc_attr($cohort_id); ?>"
+        data-lesson-id="<?php echo esc_attr((int) $lesson->ID); ?>"
+        data-student-id="<?php echo esc_attr($first_student); ?>"
+        data-nonce="<?php echo esc_attr($nonce); ?>"
+        data-ajax-url="<?php echo esc_url(admin_url('admin-ajax.php')); ?>">
+        <nav class="tfp-meeting-homework-breadcrumb" aria-label="<?php esc_attr_e('Breadcrumb', 'tfp-dashboard'); ?>">
+            <a href="<?php echo esc_url(tfp_dashboard_get_url('tfp-dashboard-facilitator-home')); ?>"><?php esc_html_e('Facilitator', 'tfp-dashboard'); ?></a><span>/</span>
+            <a href="<?php echo esc_url($all_meetings_url); ?>"><?php esc_html_e('Meetings', 'tfp-dashboard'); ?></a><span>/</span>
+            <a href="<?php echo esc_url(add_query_arg(['tfp_meeting_cohort_id' => $cohort_id, 'tfp_meeting_week' => $week_number], $base_url)); ?>"><?php echo esc_html($cohort->post_title); ?></a><span>/</span>
+            <strong><?php echo esc_html(sprintf(__('Week %d Session', 'tfp-dashboard'), $week_number)); ?></strong>
+        </nav>
+        <header class="tfp-meeting-homework-header">
+            <div><h1><?php echo esc_html($cohort->post_title); ?></h1><p><?php echo esc_html($lesson->post_title); ?></p></div>
+            <a class="tfp-dash-btn tfp-dash-btn--primary" href="<?php echo esc_url($all_meetings_url); ?>">↩ <?php esc_html_e('Back to All Meetings', 'tfp-dashboard'); ?></a>
+        </header>
+        <nav class="tfp-meeting-homework-tabs" aria-label="<?php esc_attr_e('Course session sections', 'tfp-dashboard'); ?>">
+            <a href="<?php echo esc_url($attendance_url); ?>"><?php esc_html_e('Attendance', 'tfp-dashboard'); ?></a>
+            <span class="is-active" aria-current="page"><?php esc_html_e('Homework', 'tfp-dashboard'); ?></span>
+            <a href="<?php echo esc_url($tests_url); ?>"><?php esc_html_e('Tests', 'tfp-dashboard'); ?></a>
+            <a href="<?php echo esc_url(tfp_facilitator_meetings_session_url($cohort_id, $week_number, 'exercise')); ?>"><?php esc_html_e('Exercises', 'tfp-dashboard'); ?></a>
+            <a href="<?php echo esc_url(tfp_facilitator_meetings_session_url($cohort_id, $week_number, 'notes')); ?>"><?php esc_html_e('Notes', 'tfp-dashboard'); ?></a>
+        </nav>
+
+        <section class="tfp-meeting-homework-surface">
+            <header class="tfp-meeting-homework-surface__head">
+                <h2><?php esc_html_e('Homework', 'tfp-dashboard'); ?></h2>
+            </header>
+            <?php if (!$questions): ?>
+                <div class="tfp-meeting-homework-empty"><h3><?php esc_html_e('No homework content available', 'tfp-dashboard'); ?></h3><p><?php printf(esc_html__('There are no homework questions configured for Week %d.', 'tfp-dashboard'), $week_number); ?></p></div>
+            <?php else: ?>
+                <div class="tfp-meeting-homework-metrics">
+                    <?php foreach ($question_payload as $q): ?>
+                        <button type="button" class="tfp-meeting-homework-metric<?php echo $q['id'] === $first_question ? ' is-active' : ''; ?>" data-homework-question-select="<?php echo esc_attr($q['id']); ?>">
+                            <small><?php echo esc_html(sprintf(__('Question %d', 'tfp-dashboard'), $q['number'])); ?></small>
+                            <strong><?php echo $q['percent'] === null ? '—' : esc_html($q['percent'] . '%'); ?></strong>
+                            <span><?php echo esc_html(sprintf(__('%d Students Wrong', 'tfp-dashboard'), (int) $q['wrong'])); ?></span>
+                        </button>
+                    <?php endforeach; ?>
+                </div>
+                <nav class="tfp-meeting-homework-question-tabs" aria-label="<?php esc_attr_e('Homework questions', 'tfp-dashboard'); ?>">
+                    <?php foreach ($question_payload as $q): ?>
+                        <button type="button" class="<?php echo $q['id'] === $first_question ? 'is-active' : ''; ?>" data-homework-question-select="<?php echo esc_attr($q['id']); ?>">Q<?php echo esc_html($q['number']); ?></button>
+                    <?php endforeach; ?>
+                </nav>
+                <div class="tfp-meeting-homework-content">
+                    <main class="tfp-meeting-homework-reference">
+                        <?php foreach ($question_payload as $q): ?>
+                            <article data-homework-question-panel="<?php echo esc_attr($q['id']); ?>" <?php echo $q['id'] === $first_question ? '' : 'hidden'; ?>>
+                                <h3 data-homework-prompt><?php echo esc_html($q['prompt']); ?></h3>
+                                <h4><?php esc_html_e('Curriculum Reference', 'tfp-dashboard'); ?></h4>
+                                <h5><?php esc_html_e('Correct Answer', 'tfp-dashboard'); ?></h5>
+                                <div data-homework-correct><?php echo wp_kses_post(wpautop($q['correct'] ?: __('No reference answer was provided for this question.', 'tfp-dashboard'))); ?></div>
+                                <h5><?php esc_html_e('Explanation:', 'tfp-dashboard'); ?></h5>
+                                <div data-homework-explanation><?php echo wp_kses_post(wpautop($q['explanation'])); ?></div>
+                                <?php if (!empty($q['scripture'])): ?><h5><?php esc_html_e('Scripture:', 'tfp-dashboard'); ?></h5><blockquote><?php echo wp_kses_post(wpautop($q['scripture'])); ?></blockquote><?php endif; ?>
+                            </article>
+                        <?php endforeach; ?>
+                    </main>
+                    <aside class="tfp-meeting-homework-students">
+                        <p class="tfp-meeting-homework-note-hint"><?php esc_html_e('Notes are optional for Homework and Tests, but required for Exercises. Each student must have a note to close out the Exercises tab.', 'tfp-dashboard'); ?></p>
+                        <section class="tfp-meeting-homework-note-card">
+                            <label for="tfp-meeting-homework-feedback"><?php esc_html_e('Facilitator Notes', 'tfp-dashboard'); ?></label>
+                            <textarea id="tfp-meeting-homework-feedback" data-homework-feedback placeholder="<?php esc_attr_e('Add a note about this student’s response...', 'tfp-dashboard'); ?>"></textarea>
+                            <button type="button" data-homework-save-note><?php esc_html_e('Save', 'tfp-dashboard'); ?></button>
+                            <small data-homework-save-feedback role="status" aria-live="polite"></small>
+                        </section>
+                        <h4><?php printf(esc_html__('All Students (%d)', 'tfp-dashboard'), count($students)); ?></h4>
+                        <div class="tfp-meeting-homework-student-list">
+                            <?php foreach ($students as $student_index => $student): ?>
+                                <button type="button" class="<?php echo $student_index === 0 ? 'is-active' : ''; ?>" data-homework-student-select="<?php echo esc_attr($student['id']); ?>">
+                                    <span aria-hidden="true"></span><?php echo esc_html($student['name']); ?>
+                                </button>
+                            <?php endforeach; ?>
+                            <?php if (!$students): ?><p><?php esc_html_e('No students are assigned to this cohort.', 'tfp-dashboard'); ?></p><?php endif; ?>
+                        </div>
+                        <div class="tfp-meeting-homework-answer-preview" data-homework-answer-preview>
+                            <?php esc_html_e('Select a student to view their submitted answer.', 'tfp-dashboard'); ?>
+                        </div>
+                        <div class="tfp-meeting-homework-legend"><span><?php esc_html_e('Add Notes', 'tfp-dashboard'); ?></span><span><?php esc_html_e('Notes Saved', 'tfp-dashboard'); ?></span></div>
+                    </aside>
+                </div>
+            <?php endif; ?>
+            <footer class="tfp-meeting-homework-footer">
+                <a class="tfp-dash-btn tfp-dash-btn--primary" href="<?php echo esc_url($tests_url); ?>"><?php esc_html_e('Next: Open Test', 'tfp-dashboard'); ?> →</a>
+            </footer>
+        </section>
+        <script type="application/json" data-tfp-homework-data><?php echo wp_json_encode(['questions' => $question_payload, 'students' => $students], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?></script>
+    </div>
+    <?php
+}
+
+
+/**
+ * Save the facilitator's per-student, per-question note without changing
+ * the submission's grading/completion state.
+ */
+function tfp_facilitator_meetings_save_homework_note()
+{
+    if (!is_user_logged_in() || !function_exists('tfp_dashboard_user_is_staff') || !tfp_dashboard_user_is_staff()) {
+        wp_send_json_error(['message' => __('Unauthorized.', 'tfp-dashboard')], 403);
+    }
+    check_ajax_referer('tfp_facilitator_student_ajax', 'nonce');
+
+    $student_id = absint($_POST['student_id'] ?? 0);
+    $lesson_id = absint($_POST['lesson_id'] ?? 0);
+    $cohort_id = absint($_POST['cohort_id'] ?? 0);
+    $question_id = sanitize_key(wp_unslash($_POST['question_id'] ?? ''));
+    $feedback = sanitize_textarea_field(wp_unslash($_POST['feedback'] ?? ''));
+
+    if (!function_exists('tfp_facilitator_homework_validate_context')
+        || !tfp_facilitator_homework_validate_context($student_id, $lesson_id, $cohort_id)) {
+        wp_send_json_error(['message' => __('Invalid homework review context.', 'tfp-dashboard')], 400);
+    }
+
+    $questions = function_exists('tfp_week_get_homework_questions')
+        ? tfp_week_get_homework_questions($lesson_id, false)
+        : [];
+    $valid_question = false;
+    foreach ($questions as $question) {
+        if ((string) ($question['id'] ?? '') === $question_id) {
+            $valid_question = true;
+            break;
+        }
+    }
+    if (!$valid_question) {
+        wp_send_json_error(['message' => __('The selected homework question was not found.', 'tfp-dashboard')], 400);
+    }
+
+    $review = tfp_facilitator_homework_review_data($student_id, $lesson_id);
+    $existing = isset($review['questions'][$question_id]) && is_array($review['questions'][$question_id])
+        ? $review['questions'][$question_id]
+        : [];
+    $existing['feedback'] = $feedback;
+    $existing['updated_at'] = current_time('mysql');
+    $existing['reviewer_id'] = get_current_user_id();
+    $review['questions'][$question_id] = $existing;
+    $review['reviewer_id'] = get_current_user_id();
+
+    update_user_meta($student_id, tfp_facilitator_homework_review_key($lesson_id), $review);
+    wp_send_json_success(['message' => __('Notes saved.', 'tfp-dashboard')]);
+}
+add_action('wp_ajax_tfp_facilitator_meeting_save_homework_note', 'tfp_facilitator_meetings_save_homework_note');
+
+/**
+ * Render the facilitator's editable attendance screen for one cohort week.
+ * Reads and writes the existing per-student attendance user-meta records.
+ */
+function tfp_facilitator_meetings_render_session_attendance($cohort, $week_number)
+{
+    $cohort_id = absint($cohort->ID);
+    $course_id = (int) get_post_meta($cohort_id, '_related_course', true);
+    $weeks = $course_id && function_exists('tfp_ld_get_weeks')
+        ? array_values((array) tfp_ld_get_weeks($course_id))
+        : [];
+    $week_number = max(1, absint($week_number));
+    $lesson = $weeks[$week_number - 1] ?? null;
+
+    if (!$lesson instanceof WP_Post) {
+        wp_die(esc_html__('The selected course week could not be found.', 'tfp-dashboard'), '', ['response' => 404]);
+    }
+
+    $student_ids = function_exists('tfp_facilitator_cohort_students')
+        ? array_values(array_map('absint', (array) tfp_facilitator_cohort_students($cohort_id)))
+        : [];
+    $students = [];
+    foreach ($student_ids as $student_id) {
+        $student = get_userdata($student_id);
+        if (!$student) {
+            continue;
+        }
+        $record = function_exists('tfp_facilitator_student_attendance')
+            ? tfp_facilitator_student_attendance($student_id, $lesson->ID)
+            : [];
+        $students[] = [
+            'id' => $student_id,
+            'name' => $student->display_name ?: $student->user_email,
+            'status' => strtoupper((string) ($record['status'] ?? '')),
+            'note' => (string) ($record['note'] ?? ''),
+        ];
+    }
+    usort($students, static function ($a, $b) {
+        return strcasecmp($a['name'], $b['name']);
+    });
+
+    $base_url = tfp_facilitator_meetings_url();
+    $back_url = add_query_arg([
+        'tfp_meeting_cohort_id' => $cohort_id,
+        'tfp_meeting_week' => $week_number,
+    ], $base_url);
+    $all_meetings_url = remove_query_arg(
+        ['tfp_meeting_cohort_id', 'tfp_meeting_week', 'tfp_meeting_session_view', 'tfp_meeting_student_page'],
+        $base_url
+    );
+    $homework_url = add_query_arg([
+        'tfp_meeting_cohort_id' => $cohort_id,
+        'tfp_meeting_week' => $week_number,
+        'tfp_meeting_session_view' => 'homework',
+    ], $base_url);
+    $schedule = (string) get_post_meta($cohort_id, '_schedule_text', true);
+    $course_title = $course_id ? get_the_title($course_id) : __('Course', 'tfp-dashboard');
+    $nonce = wp_create_nonce('tfp_facilitator_meeting_attendance');
+    ?>
+    <div class="tfp-meeting-attendance-page" data-tfp-session-attendance>
+        <nav class="tfp-meeting-attendance-breadcrumb" aria-label="<?php esc_attr_e('Breadcrumb', 'tfp-dashboard'); ?>">
+            <a href="<?php echo esc_url(tfp_dashboard_get_url('tfp-dashboard-facilitator-home')); ?>"><?php esc_html_e('Facilitator', 'tfp-dashboard'); ?></a>
+            <span>/</span>
+            <a href="<?php echo esc_url($all_meetings_url); ?>"><?php esc_html_e('Meetings', 'tfp-dashboard'); ?></a>
+            <span>/</span>
+            <a href="<?php echo esc_url($back_url); ?>"><?php echo esc_html($cohort->post_title); ?></a>
+            <span>/</span>
+            <strong><?php echo esc_html(sprintf(__('Week %d Session', 'tfp-dashboard'), $week_number)); ?></strong>
+        </nav>
+
+        <header class="tfp-meeting-attendance-header">
+            <div>
+                <h1><?php echo esc_html($cohort->post_title); ?></h1>
+                <p><?php echo esc_html($lesson->post_title); ?><?php echo $schedule ? ' • ' . esc_html($schedule) : ''; ?></p>
+            </div>
+            <a class="tfp-dash-btn tfp-dash-btn--primary" href="<?php echo esc_url($all_meetings_url); ?>">
+                <span aria-hidden="true">↩</span><?php esc_html_e('Back to All Meetings', 'tfp-dashboard'); ?>
+            </a>
+        </header>
+
+        <nav class="tfp-meeting-attendance-tabs" aria-label="<?php esc_attr_e('Course session sections', 'tfp-dashboard'); ?>">
+            <span class="is-active" aria-current="page"><?php esc_html_e('Attendance', 'tfp-dashboard'); ?></span>
+            <a href="<?php echo esc_url($homework_url); ?>"><?php esc_html_e('Homework', 'tfp-dashboard'); ?></a>
+            <a href="<?php echo esc_url(tfp_facilitator_meetings_session_url($cohort_id, $week_number, 'tests')); ?>"><?php esc_html_e('Tests', 'tfp-dashboard'); ?></a>
+            <a href="<?php echo esc_url(tfp_facilitator_meetings_session_url($cohort_id, $week_number, 'exercise')); ?>"><?php esc_html_e('Exercises', 'tfp-dashboard'); ?></a>
+            <a href="<?php echo esc_url(tfp_facilitator_meetings_session_url($cohort_id, $week_number, 'notes')); ?>"><?php esc_html_e('Notes', 'tfp-dashboard'); ?></a>
+        </nav>
+
+        <section class="tfp-meeting-attendance-panel">
+            <header class="tfp-meeting-attendance-panel__head">
+                <h2><?php esc_html_e('Attendance', 'tfp-dashboard'); ?></h2>
+                <label class="tfp-meeting-attendance-search">
+                    <span class="screen-reader-text"><?php esc_html_e('Search by name', 'tfp-dashboard'); ?></span>
+                    <?php echo tfp_dashboard_icon('search'); ?>
+                    <input type="search" placeholder="<?php esc_attr_e('Search by Name', 'tfp-dashboard'); ?>" data-tfp-attendance-search>
+                </label>
+            </header>
+
+            <div class="tfp-meeting-attendance-table-wrap">
+                <table class="tfp-meeting-attendance-table">
+                    <thead>
+                        <tr>
+                            <th scope="col"><?php esc_html_e('Disciples', 'tfp-dashboard'); ?></th>
+                            <th scope="col"><?php esc_html_e('Mark Status', 'tfp-dashboard'); ?></th>
+                            <th scope="col"><?php esc_html_e('Session Notes', 'tfp-dashboard'); ?></th>
+                        </tr>
+                    </thead>
+                    <tbody data-tfp-attendance-rows>
+                    <?php foreach ($students as $student): ?>
+                        <?php
+                        $status = $student['status'];
+                        $present_active = $status === 'P';
+                        $absent_active = in_array($status, ['EA', 'UA'], true);
+                        ?>
+                        <tr data-tfp-attendance-row data-student-id="<?php echo esc_attr($student['id']); ?>" data-student-name="<?php echo esc_attr(strtolower($student['name'])); ?>" data-status="<?php echo esc_attr(in_array($status, ['P', 'EA', 'UA'], true) ? $status : ''); ?>">
+                            <td class="tfp-meeting-attendance-student"><?php echo esc_html($student['name']); ?></td>
+                            <td>
+                                <div class="tfp-meeting-attendance-toggle" role="group" aria-label="<?php echo esc_attr(sprintf(__('Attendance status for %s', 'tfp-dashboard'), $student['name'])); ?>">
+                                    <button type="button" data-attendance-status="P" class="<?php echo $present_active ? 'is-active is-present' : ''; ?>" aria-pressed="<?php echo $present_active ? 'true' : 'false'; ?>"><?php esc_html_e('Present', 'tfp-dashboard'); ?></button>
+                                    <button type="button" data-attendance-status="UA" class="<?php echo $absent_active ? 'is-active is-absent' : ''; ?>" aria-pressed="<?php echo $absent_active ? 'true' : 'false'; ?>"><?php esc_html_e('Absent', 'tfp-dashboard'); ?></button>
+                                </div>
+                            </td>
+                            <td>
+                                <input class="tfp-meeting-attendance-note" type="text" maxlength="2000" value="<?php echo esc_attr($student['note']); ?>" placeholder="<?php esc_attr_e('Add session notes for this disciple', 'tfp-dashboard'); ?>" data-attendance-note>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                    <?php if (!$students): ?>
+                        <tr><td colspan="3"><div class="tfp-facilitator-empty"><?php esc_html_e('No disciples are assigned to this cohort.', 'tfp-dashboard'); ?></div></td></tr>
+                    <?php endif; ?>
+                    </tbody>
+                </table>
+                <p class="tfp-meeting-attendance-no-results" data-tfp-attendance-empty hidden><?php esc_html_e('No disciples match your search.', 'tfp-dashboard'); ?></p>
+            </div>
+
+            <footer class="tfp-meeting-attendance-panel__footer">
+                <span class="tfp-meeting-attendance-feedback" role="status" aria-live="polite" data-tfp-attendance-feedback></span>
+                <div>
+                    <button type="button" class="tfp-dash-btn-second tfp-meeting-attendance-save" data-tfp-attendance-save><?php esc_html_e('Save Attendance', 'tfp-dashboard'); ?></button>
+                    <a href="<?php echo esc_url($homework_url); ?>" class="tfp-dash-btn tfp-dash-btn--primary"><?php esc_html_e('Next: Open Homework', 'tfp-dashboard'); ?><span aria-hidden="true">→</span></a>
+                </div>
+            </footer>
+        </section>
+
+        <script type="application/json" data-tfp-meetings-config><?php echo wp_json_encode([
+            'ajaxUrl' => admin_url('admin-ajax.php'),
+            'attendanceNonce' => $nonce,
+            'attendanceAction' => 'tfp_facilitator_meeting_save_attendance',
+            'cohortId' => $cohort_id,
+            'lessonId' => (int) $lesson->ID,
+        ]); ?></script>
+    </div>
+    <?php
+}
+
+/**
+ * Bulk-save attendance using the same user-meta schema and audit history as
+ * the existing facilitator student attendance editor.
+ */
+function tfp_facilitator_meetings_save_attendance()
+{
+    if (!is_user_logged_in() || !function_exists('tfp_dashboard_user_is_staff') || !tfp_dashboard_user_is_staff()) {
+        wp_send_json_error(['message' => __('Unauthorized.', 'tfp-dashboard')], 403);
+    }
+    check_ajax_referer('tfp_facilitator_meeting_attendance', 'nonce');
+
+    $cohort_id = absint($_POST['cohort_id'] ?? 0);
+    $lesson_id = absint($_POST['lesson_id'] ?? 0);
+    $records_json = isset($_POST['records']) ? wp_unslash($_POST['records']) : '';
+    $records = is_string($records_json) ? json_decode($records_json, true) : [];
+
+    if (!$cohort_id || !$lesson_id || !is_array($records) || count($records) > 500) {
+        wp_send_json_error(['message' => __('Invalid attendance submission.', 'tfp-dashboard')], 400);
+    }
+
+    $assigned_cohort = null;
+    foreach (tfp_facilitator_meetings_cohorts(get_current_user_id()) as $cohort) {
+        if (absint($cohort->ID) === $cohort_id) {
+            $assigned_cohort = $cohort;
+            break;
+        }
+    }
+    if (!$assigned_cohort) {
+        wp_send_json_error(['message' => __('You are not allowed to update this cohort.', 'tfp-dashboard')], 403);
+    }
+
+    $course_id = (int) get_post_meta($cohort_id, '_related_course', true);
+    $weeks = $course_id && function_exists('tfp_ld_get_weeks') ? (array) tfp_ld_get_weeks($course_id) : [];
+    $valid_lesson_ids = array_map('absint', wp_list_pluck($weeks, 'ID'));
+    if (!in_array($lesson_id, $valid_lesson_ids, true)) {
+        wp_send_json_error(['message' => __('The selected week does not belong to this cohort course.', 'tfp-dashboard')], 403);
+    }
+
+    $allowed_students = function_exists('tfp_facilitator_cohort_students')
+        ? array_map('absint', (array) tfp_facilitator_cohort_students($cohort_id))
+        : [];
+    $allowed_lookup = array_fill_keys($allowed_students, true);
+    $saved = 0;
+    $updated_at = current_time('mysql');
+    $author_id = get_current_user_id();
+
+    foreach ($records as $row) {
+        if (!is_array($row)) {
+            continue;
+        }
+        $student_id = absint($row['student_id'] ?? 0);
+        $status = strtoupper(sanitize_text_field($row['status'] ?? ''));
+        $note = sanitize_textarea_field($row['note'] ?? '');
+
+        if (!$student_id || empty($allowed_lookup[$student_id]) || !in_array($status, ['P', 'EA', 'UA'], true)) {
+            continue;
+        }
+
+        $previous = function_exists('tfp_facilitator_student_attendance')
+            ? tfp_facilitator_student_attendance($student_id, $lesson_id)
+            : [];
+        $previous_status = (string) ($previous['status'] ?? '');
+        $previous_note = (string) ($previous['note'] ?? '');
+
+        if ($previous_status !== $status || $previous_note !== $note) {
+            $history = function_exists('tfp_facilitator_student_attendance_history')
+                ? tfp_facilitator_student_attendance_history($student_id, $lesson_id)
+                : [];
+            $history[] = [
+                'action' => $previous_status === '' ? 'created' : 'updated',
+                'old_status' => $previous_status,
+                'old_note' => $previous_note,
+                'status' => $status,
+                'note' => $note,
+                'changed_at' => $updated_at,
+                'author_id' => $author_id,
+            ];
+            update_user_meta(
+                $student_id,
+                function_exists('tfp_facilitator_student_attendance_history_key')
+                    ? tfp_facilitator_student_attendance_history_key($lesson_id)
+                    : 'tfp_facilitator_student_attendance_history_' . $lesson_id,
+                $history
+            );
+        }
+
+        update_user_meta(
+            $student_id,
+            function_exists('tfp_facilitator_student_attendance_key')
+                ? tfp_facilitator_student_attendance_key($lesson_id)
+                : 'tfp_facilitator_student_attendance_' . $lesson_id,
+            [
+                'status' => $status,
+                'note' => $note,
+                'updated_at' => $updated_at,
+                'author_id' => $author_id,
+            ]
+        );
+        $saved++;
+    }
+
+    wp_send_json_success([
+        'saved' => $saved,
+        'message' => sprintf(_n('%d attendance record saved.', '%d attendance records saved.', $saved, 'tfp-dashboard'), $saved),
+    ]);
+}
+add_action('wp_ajax_tfp_facilitator_meeting_save_attendance', 'tfp_facilitator_meetings_save_attendance');
+
+
+function tfp_facilitator_meetings_session_url($cohort_id, $week_number, $view)
+{
+    return add_query_arg([
+        'tfp_meeting_cohort_id' => absint($cohort_id),
+        'tfp_meeting_week' => absint($week_number),
+        'tfp_meeting_session_view' => sanitize_key($view),
+    ], tfp_facilitator_meetings_url());
+}
+
+/**
+ * Facilitator view of the exercise instructions configured on a LearnDash week.
+ * This deliberately reads existing lesson metadata; it does not invent submissions.
+ */
+function tfp_facilitator_meetings_render_session_exercise($cohort, $week_number)
+{
+    $cohort_id = absint($cohort->ID);
+    $course_id = (int) get_post_meta($cohort_id, '_related_course', true);
+    $weeks = $course_id && function_exists('tfp_ld_get_weeks') ? array_values((array) tfp_ld_get_weeks($course_id)) : [];
+    $lesson = $weeks[max(0, absint($week_number) - 1)] ?? null;
+    if (!$lesson instanceof WP_Post) {
+        wp_die(esc_html__('The selected course week could not be found.', 'tfp-dashboard'), '', ['response' => 404]);
+    }
+
+    $title = (string) get_post_meta($lesson->ID, 'tfp_week_meeting_exercise_title', true);
+    $group = (string) get_post_meta($lesson->ID, 'tfp_week_meeting_exercise_group_type', true);
+    $format = (string) get_post_meta($lesson->ID, 'tfp_week_meeting_exercise_format', true);
+    $description = (string) get_post_meta($lesson->ID, 'tfp_week_meeting_exercise_description', true);
+    $purpose = (string) get_post_meta($lesson->ID, 'tfp_week_meeting_exercise_purpose', true);
+    ?>
+    <div class="tfp-meeting-session-detail-page">
+        <header class="tfp-meeting-homework-header">
+            <div><h1><?php echo esc_html($cohort->post_title); ?></h1><p><?php echo esc_html($lesson->post_title); ?></p></div>
+            <a class="tfp-dash-btn tfp-dash-btn--primary" href="<?php echo esc_url(tfp_facilitator_meetings_url(['tfp_meeting_cohort_id' => $cohort_id, 'tfp_meeting_week' => absint($week_number)])); ?>">↩ <?php esc_html_e('Back to Meeting', 'tfp-dashboard'); ?></a>
+        </header>
+        <nav class="tfp-meeting-homework-tabs" aria-label="<?php esc_attr_e('Course session sections', 'tfp-dashboard'); ?>">
+            <a href="<?php echo esc_url(tfp_facilitator_meetings_session_url($cohort_id, $week_number, 'attendance')); ?>"><?php esc_html_e('Attendance', 'tfp-dashboard'); ?></a>
+            <a href="<?php echo esc_url(tfp_facilitator_meetings_session_url($cohort_id, $week_number, 'homework')); ?>"><?php esc_html_e('Homework', 'tfp-dashboard'); ?></a>
+            <a href="<?php echo esc_url(tfp_facilitator_meetings_session_url($cohort_id, $week_number, 'tests')); ?>"><?php esc_html_e('Tests', 'tfp-dashboard'); ?></a>
+            <a class="is-active" href="<?php echo esc_url(tfp_facilitator_meetings_session_url($cohort_id, $week_number, 'exercise')); ?>"><?php esc_html_e('Exercises', 'tfp-dashboard'); ?></a>
+            <a href="<?php echo esc_url(tfp_facilitator_meetings_session_url($cohort_id, $week_number, 'notes')); ?>"><?php esc_html_e('Notes', 'tfp-dashboard'); ?></a>
+        </nav>
+        <section class="tfp-meeting-homework-surface">
+            <header class="tfp-meeting-homework-surface__head"><h2><?php esc_html_e('Weekly Exercise', 'tfp-dashboard'); ?></h2></header>
+            <div class="tfp-meeting-homework-reference">
+                <?php if ($title || $description || $purpose): ?>
+                    <h3><?php echo esc_html($title ?: __('Exercise Instructions', 'tfp-dashboard')); ?></h3>
+                    <?php if ($group || $format): ?><p><?php echo esc_html(implode(' • ', array_filter([$group, $format]))); ?></p><?php endif; ?>
+                    <?php if ($description): ?><h4><?php esc_html_e('Description', 'tfp-dashboard'); ?></h4><?php echo wp_kses_post(wpautop($description)); ?><?php endif; ?>
+                    <?php if ($purpose): ?><h4><?php esc_html_e('Purpose', 'tfp-dashboard'); ?></h4><?php echo wp_kses_post(wpautop($purpose)); ?><?php endif; ?>
+                <?php else: ?>
+                    <p><?php esc_html_e('No exercise instructions have been configured for this week.', 'tfp-dashboard'); ?></p>
+                <?php endif; ?>
+                <p class="description"><?php esc_html_e('Exercise instructions are loaded from the selected course week. A separate student exercise-submission record is not currently available in the existing data model.', 'tfp-dashboard'); ?></p>
+            </div>
+        </section>
+    </div>
+    <?php
+}
+
+/**
+ * Display existing student reflections and allow facilitators to append a weekly note.
+ * Uses the existing lesson and user metadata keys used by the student week experience.
+ */
+function tfp_facilitator_meetings_render_session_notes($cohort, $week_number)
+{
+    $cohort_id = absint($cohort->ID);
+    $course_id = (int) get_post_meta($cohort_id, '_related_course', true);
+    $weeks = $course_id && function_exists('tfp_ld_get_weeks') ? array_values((array) tfp_ld_get_weeks($course_id)) : [];
+    $lesson = $weeks[max(0, absint($week_number) - 1)] ?? null;
+    if (!$lesson instanceof WP_Post) {
+        wp_die(esc_html__('The selected course week could not be found.', 'tfp-dashboard'), '', ['response' => 404]);
+    }
+
+    $error = '';
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['tfp_meeting_save_facilitator_note'])) {
+        $nonce = isset($_POST['tfp_meeting_notes_nonce']) ? sanitize_text_field(wp_unslash($_POST['tfp_meeting_notes_nonce'])) : '';
+        if (!wp_verify_nonce($nonce, 'tfp_meeting_notes_' . $cohort_id . '_' . (int) $lesson->ID)) {
+            $error = __('Security check failed. Please refresh and try again.', 'tfp-dashboard');
+        } else {
+            $note_text = isset($_POST['facilitator_note']) ? sanitize_textarea_field(wp_unslash($_POST['facilitator_note'])) : '';
+            if ($note_text === '') {
+                $error = __('Please enter a note before saving.', 'tfp-dashboard');
+            } else {
+                $meta_key = 'tfp_week_meeting_facilitator_notes_list';
+                $existing = get_post_meta($lesson->ID, $meta_key, true);
+                $list = [];
+                if (is_string($existing) && $existing !== '') {
+                    $decoded = json_decode($existing, true);
+                    if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) $list = $decoded;
+                } elseif (is_array($existing)) {
+                    $list = $existing;
+                }
+                $list[] = ['author_id' => get_current_user_id(), 'text' => $note_text, 'created_at' => current_time('mysql')];
+                update_post_meta($lesson->ID, $meta_key, wp_json_encode($list));
+
+                // Maintain the legacy notes field used by the student-facing weekly meeting view.
+                $legacy = (string) get_post_meta($lesson->ID, 'tfp_week_meeting_facilitator_notes', true);
+                $legacy .= '<p class="tfp-week__meeting-facilitator-note">' . esc_html($note_text) . '</p>';
+                update_post_meta($lesson->ID, 'tfp_week_meeting_facilitator_notes', $legacy);
+
+                wp_safe_redirect(add_query_arg([
+                    'tfp_meeting_cohort_id' => $cohort_id,
+                    'tfp_meeting_week' => absint($week_number),
+                    'tfp_meeting_session_view' => 'notes',
+                    'notes_saved' => '1',
+                ], tfp_facilitator_meetings_url()));
+                exit;
+            }
+        }
+    }
+
+    $raw_notes = get_post_meta($lesson->ID, 'tfp_week_meeting_facilitator_notes_list', true);
+    $facilitator_notes = [];
+    if (is_string($raw_notes) && $raw_notes !== '') {
+        $decoded = json_decode($raw_notes, true);
+        if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) $facilitator_notes = $decoded;
+    } elseif (is_array($raw_notes)) {
+        $facilitator_notes = $raw_notes;
+    }
+
+    $reflections = [];
+    $student_ids = function_exists('tfp_facilitator_cohort_students') ? (array) tfp_facilitator_cohort_students($cohort_id) : [];
+    $reflection_key = 'tfp_week_meeting_notes_' . (int) $lesson->ID;
+    foreach ($student_ids as $student_id) {
+        $user = get_userdata($student_id);
+        $text = trim((string) get_user_meta($student_id, $reflection_key, true));
+        if ($user && $text !== '') $reflections[] = ['name' => $user->display_name, 'text' => $text];
+    }
+    ?>
+    <div class="tfp-meeting-session-detail-page">
+        <header class="tfp-meeting-homework-header">
+            <div><h1><?php echo esc_html($cohort->post_title); ?></h1><p><?php echo esc_html($lesson->post_title); ?></p></div>
+            <a class="tfp-dash-btn tfp-dash-btn--primary" href="<?php echo esc_url(tfp_facilitator_meetings_url(['tfp_meeting_cohort_id' => $cohort_id, 'tfp_meeting_week' => absint($week_number)])); ?>">↩ <?php esc_html_e('Back to Meeting', 'tfp-dashboard'); ?></a>
+        </header>
+        <nav class="tfp-meeting-homework-tabs" aria-label="<?php esc_attr_e('Course session sections', 'tfp-dashboard'); ?>">
+            <a href="<?php echo esc_url(tfp_facilitator_meetings_session_url($cohort_id, $week_number, 'attendance')); ?>"><?php esc_html_e('Attendance', 'tfp-dashboard'); ?></a>
+            <a href="<?php echo esc_url(tfp_facilitator_meetings_session_url($cohort_id, $week_number, 'homework')); ?>"><?php esc_html_e('Homework', 'tfp-dashboard'); ?></a>
+            <a href="<?php echo esc_url(tfp_facilitator_meetings_session_url($cohort_id, $week_number, 'tests')); ?>"><?php esc_html_e('Tests', 'tfp-dashboard'); ?></a>
+            <a href="<?php echo esc_url(tfp_facilitator_meetings_session_url($cohort_id, $week_number, 'exercise')); ?>"><?php esc_html_e('Exercises', 'tfp-dashboard'); ?></a>
+            <a class="is-active" href="<?php echo esc_url(tfp_facilitator_meetings_session_url($cohort_id, $week_number, 'notes')); ?>"><?php esc_html_e('Notes', 'tfp-dashboard'); ?></a>
+        </nav>
+        <section class="tfp-meeting-homework-surface">
+            <header class="tfp-meeting-homework-surface__head"><h2><?php esc_html_e('Weekly Notes', 'tfp-dashboard'); ?></h2></header>
+            <div class="tfp-meeting-homework-content">
+                <div class="tfp-meeting-homework-reference">
+                    <h3><?php esc_html_e('Student Reflections', 'tfp-dashboard'); ?></h3>
+                    <?php if ($reflections): foreach ($reflections as $reflection): ?>
+                        <article class="tfp-meeting-homework-answer-preview"><strong><?php echo esc_html($reflection['name']); ?></strong><div><?php echo wp_kses_post(wpautop($reflection['text'])); ?></div></article>
+                    <?php endforeach; else: ?>
+                        <p><?php esc_html_e('No student reflections have been submitted for this week.', 'tfp-dashboard'); ?></p>
+                    <?php endif; ?>
+                </div>
+                <aside class="tfp-meeting-homework-notes">
+                    <h3><?php esc_html_e('Facilitator Notes', 'tfp-dashboard'); ?></h3>
+                    <?php if (isset($_GET['notes_saved'])): ?><p role="status"><?php esc_html_e('Note saved successfully.', 'tfp-dashboard'); ?></p><?php endif; ?>
+                    <?php if ($error): ?><p role="alert"><?php echo esc_html($error); ?></p><?php endif; ?>
+                    <?php if ($facilitator_notes): foreach ($facilitator_notes as $entry): ?>
+                        <article class="tfp-meeting-homework-answer-preview"><?php echo wp_kses_post(wpautop((string) ($entry['text'] ?? ''))); ?><small><?php echo esc_html((string) ($entry['created_at'] ?? '')); ?></small></article>
+                    <?php endforeach; else: ?>
+                        <p><?php esc_html_e('No facilitator notes have been posted yet.', 'tfp-dashboard'); ?></p>
+                    <?php endif; ?>
+                    <form method="post">
+                        <?php wp_nonce_field('tfp_meeting_notes_' . $cohort_id . '_' . (int) $lesson->ID, 'tfp_meeting_notes_nonce'); ?>
+                        <label for="tfp-meeting-facilitator-note"><?php esc_html_e('Add a facilitator note', 'tfp-dashboard'); ?></label>
+                        <textarea id="tfp-meeting-facilitator-note" name="facilitator_note" rows="4" maxlength="5000" required></textarea>
+                        <button type="submit" name="tfp_meeting_save_facilitator_note" value="1" class="tfp-dash-btn tfp-dash-btn--primary"><?php esc_html_e('Save Note', 'tfp-dashboard'); ?></button>
+                    </form>
+                </aside>
+            </div>
+        </section>
+    </div>
+    <?php
+}
+
+
+/** Render the facilitator's question-by-question test review for a cohort week. */
+function tfp_facilitator_meetings_render_session_tests($cohort, $week_number)
+{
+    $cohort_id = absint($cohort->ID);
+    $course_id = function_exists('tfp_facilitator_cohort_course_id') ? (int) tfp_facilitator_cohort_course_id($cohort_id) : (int) get_post_meta($cohort_id, '_related_course', true);
+    $weeks = $course_id && function_exists('tfp_ld_get_weeks') ? array_values((array) tfp_ld_get_weeks($course_id)) : [];
+    $lesson = $weeks[max(0, absint($week_number) - 1)] ?? null;
+    if (!$lesson instanceof WP_Post) { wp_die(esc_html__('The selected course week could not be found.', 'tfp-dashboard'), '', ['response' => 404]); }
+
+    $student_ids = function_exists('tfp_facilitator_cohort_students') ? array_values(array_unique(array_map('absint', (array) tfp_facilitator_cohort_students($cohort_id)))) : [];
+    $questions = function_exists('tfp_week_get_test_questions') ? (array) tfp_week_get_test_questions($lesson->ID, false) : [];
+    $stats = [];
+    foreach ($questions as $i => $q) {
+        $qid = sanitize_key((string) ($q['id'] ?? ''));
+        if (!$qid) continue;
+        $stats[$qid] = ['id'=>$qid,'number'=>$i+1,'prompt'=>(string)($q['prompt']??''),'options'=>(array)($q['options']??[]),'correct_index'=>isset($q['correct_index'])?(int)$q['correct_index']:null,'explanation'=>(string)($q['explanation']??''),'scripture'=>(string)($q['scripture']??''),'wrong'=>0,'answered'=>0];
+    }
+    $students = [];
+    foreach ($student_ids as $student_id) {
+        $user = get_userdata($student_id);
+        if (!$user) continue;
+        $result = function_exists('tfp_week_get_test_result') ? tfp_week_get_test_result($student_id, $lesson->ID) : null;
+        foreach ((array) ($result['results'] ?? []) as $answer) {
+            $qid = sanitize_key((string)($answer['id']??''));
+            if (isset($stats[$qid])) { $stats[$qid]['answered']++; if (empty($answer['is_correct'])) $stats[$qid]['wrong']++; }
+        }
+        $students[] = ['id'=>$student_id,'name'=>$user->display_name ?: $user->user_email];
+    }
+    foreach ($stats as &$item) $item['wrong_pct'] = $item['answered'] ? (int)round($item['wrong']/$item['answered']*100) : null;
+    unset($item);
+    $first = $stats ? reset($stats) : null;
+    $note_key = 'tfp_meeting_test_notes_' . $cohort_id . '_' . (int)$lesson->ID;
+    $notes = get_post_meta($lesson->ID, $note_key, true);
+    if (!is_array($notes)) $notes = [];
+    $nonce = wp_create_nonce('tfp_meeting_test_note_'.$cohort_id.'_'.$lesson->ID);
+    ?>
+    <div class="tfp-meeting-session-detail-page tfp-meeting-test-page" data-tfp-session-tests data-ajax-url="<?php echo esc_url(admin_url('admin-ajax.php')); ?>" data-nonce="<?php echo esc_attr($nonce); ?>" data-cohort-id="<?php echo esc_attr($cohort_id); ?>" data-lesson-id="<?php echo esc_attr($lesson->ID); ?>">
+      <header class="tfp-meeting-homework-header"><div><h1><?php echo esc_html($cohort->post_title); ?></h1><p><?php echo esc_html($lesson->post_title); ?></p></div><a class="tfp-dash-btn tfp-dash-btn--primary" href="<?php echo esc_url(tfp_facilitator_meetings_url(['tfp_meeting_cohort_id'=>$cohort_id,'tfp_meeting_week'=>$week_number])); ?>">↩ Back to All Meetings</a></header>
+      <nav class="tfp-meeting-homework-tabs" aria-label="Course session sections">
+        <a href="<?php echo esc_url(tfp_facilitator_meetings_session_url($cohort_id,$week_number,'attendance')); ?>">Attendance</a>
+        <a href="<?php echo esc_url(tfp_facilitator_meetings_session_url($cohort_id,$week_number,'homework')); ?>">Homework</a>
+        <a class="is-active" href="<?php echo esc_url(tfp_facilitator_meetings_session_url($cohort_id,$week_number,'tests')); ?>">Tests</a>
+        <a href="<?php echo esc_url(tfp_facilitator_meetings_session_url($cohort_id,$week_number,'exercise')); ?>">Exercises</a>
+        <a href="<?php echo esc_url(tfp_facilitator_meetings_session_url($cohort_id,$week_number,'notes')); ?>">Notes</a>
+      </nav>
+      <section class="tfp-meeting-homework-surface tfp-meeting-test-surface"><header class="tfp-meeting-homework-surface__head"><h2>Tests</h2></header>
+      <?php if (!$stats): ?><div class="tfp-meeting-test-empty"><h3>No test questions found for this week.</h3><p>Add test questions to this course week to view question-level performance.</p></div>
+      <?php else: ?>
+        <div class="tfp-meeting-test-stats"><?php foreach($stats as $item): ?><button type="button" class="tfp-meeting-test-stat" data-test-question="<?php echo esc_attr($item['id']); ?>" aria-pressed="<?php echo $item['id']===$first['id']?'true':'false'; ?>"><small>Question <?php echo esc_html($item['number']); ?></small><strong><?php echo esc_html($item['wrong_pct']===null?'—':$item['wrong_pct'].'%'); ?></strong><span># Students Wrong</span></button><?php endforeach; ?></div>
+        <div class="tfp-meeting-test-question-tabs" role="tablist"><?php foreach($stats as $item): ?><button type="button" role="tab" data-test-tab="<?php echo esc_attr($item['id']); ?>" aria-selected="<?php echo $item['id']===$first['id']?'true':'false'; ?>">Q<?php echo esc_html($item['number']); ?></button><?php endforeach; ?></div>
+        <div class="tfp-meeting-test-detail"><div class="tfp-meeting-test-reference"><?php foreach($stats as $item): ?><article data-test-panel="<?php echo esc_attr($item['id']); ?>" <?php echo $item['id']===$first['id']?'':'hidden'; ?>><h3><?php echo esc_html($item['prompt']); ?></h3><h4>Curriculum Reference</h4><?php if($item['correct_index']!==null && isset($item['options'][$item['correct_index']])): ?><h5>Correct Answer</h5><p><?php echo esc_html($item['options'][$item['correct_index']]); ?></p><?php endif; ?><?php if($item['explanation']): ?><h5>Explanation</h5><p><?php echo esc_html($item['explanation']); ?></p><?php endif; ?><?php if($item['scripture']): ?><h5>Scripture</h5><blockquote><?php echo esc_html($item['scripture']); ?></blockquote><?php endif; ?><?php if(!$item['explanation']&&!$item['scripture']): ?><p class="tfp-meeting-test-muted">No additional curriculum reference is available.</p><?php endif; ?></article><?php endforeach; ?></div>
+        <aside class="tfp-meeting-test-notes"><p class="tfp-meeting-test-hint">Notes are optional for Homework and Tests, but required for Exercises. Each student must have a note to close out the Exercises tab.</p><form data-test-note-form><select aria-label="Select student" data-test-note-student><?php foreach($students as $student): ?><option value="<?php echo esc_attr($student['id']); ?>"><?php echo esc_html($student['name']); ?></option><?php endforeach; ?></select><textarea data-test-note-text rows="5" maxlength="3000" placeholder="Add a note about this student's understanding…"></textarea><button type="submit" class="tfp-dash-btn tfp-dash-btn--primary" >Save</button><p role="status" data-test-note-feedback></p></form><h4>All Students (<?php echo count($students); ?>)</h4><div class="tfp-meeting-test-student-list"><?php foreach($students as $student): ?><button type="button" data-test-student="<?php echo esc_attr($student['id']); ?>"><span></span><?php echo esc_html($student['name']); ?></button><?php endforeach; ?></div><div class="tfp-meeting-test-legend"><span>Add Notes</span><span>Notes Saved</span></div></aside></div>
+      <?php endif; ?><footer class="tfp-meeting-test-footer"><a class="tfp-dash-btn tfp-dash-btn--primary" href="<?php echo esc_url(tfp_facilitator_meetings_session_url($cohort_id,$week_number,'exercise')); ?>">Next: Open Exercises →</a></footer></section>
+      <script type="application/json" data-test-note-data><?php echo wp_json_encode(['notes'=>$notes,'students'=>$students,'questions'=>array_values($stats)]); ?></script>
+    </div>
+    <?php
+}
+
+/** Save a facilitator's private note for one student and test question. */
+function tfp_facilitator_meetings_save_test_note()
+{
+    if (!is_user_logged_in() || !function_exists('tfp_dashboard_user_is_staff') || !tfp_dashboard_user_is_staff()) wp_send_json_error(['message'=>'Permission denied.'],403);
+    $cohort=absint($_POST['cohort_id']??0); $lesson=absint($_POST['lesson_id']??0); $student=absint($_POST['student_id']??0);
+    $question=sanitize_key(wp_unslash($_POST['question_id']??'')); $note=sanitize_textarea_field(wp_unslash($_POST['note']??''));
+    check_ajax_referer('tfp_meeting_test_note_'.$cohort.'_'.$lesson,'nonce');
+    $allowed=array_map('absint',wp_list_pluck(tfp_facilitator_meetings_cohorts_safe(),'ID'));
+    $members=function_exists('tfp_facilitator_cohort_students')?(array)tfp_facilitator_cohort_students($cohort):[];
+    $course_id = $cohort ? (int) get_post_meta($cohort, '_related_course', true) : 0;
+    $cohort_weeks = $course_id && function_exists('tfp_ld_get_weeks') ? array_map('absint', wp_list_pluck((array) tfp_ld_get_weeks($course_id), 'ID')) : [];
+    if(!$cohort||!in_array($cohort,$allowed,true)||!$lesson||get_post_type($lesson)!=='sfwd-lessons'||!in_array($lesson,$cohort_weeks,true)||!$student||!in_array($student,array_map('absint',$members),true)) wp_send_json_error(['message'=>'Invalid cohort, lesson or student.'],403);
+    $valid=false; foreach((array)tfp_week_get_test_questions($lesson,false) as $q) if(sanitize_key((string)($q['id']??''))===$question) $valid=true;
+    if(!$valid) wp_send_json_error(['message'=>'Test question not found.'],404);
+    $key='tfp_meeting_test_notes_'.$cohort.'_'.$lesson; $notes=get_post_meta($lesson,$key,true); if(!is_array($notes))$notes=[];
+    $notes[$student][$question]=['text'=>$note,'author_id'=>get_current_user_id(),'updated_at'=>current_time('mysql')];
+    update_post_meta($lesson,$key,$notes); wp_send_json_success(['message'=>'Note saved.']);
+}
+add_action('wp_ajax_tfp_facilitator_meeting_save_test_note','tfp_facilitator_meetings_save_test_note');
+
+
+function tfp_facilitator_meetings_render_cohort_dashboard($cohort)
+{
+    $session_view = sanitize_key(wp_unslash($_GET['tfp_meeting_session_view'] ?? ''));
+    if ($session_view === 'attendance') {
+        tfp_facilitator_meetings_render_session_attendance($cohort, absint($_GET['tfp_meeting_week'] ?? 1));
+        return;
+    }
+    if ($session_view === 'tests') { tfp_facilitator_meetings_render_session_tests($cohort, absint($_GET['tfp_meeting_week'] ?? 1)); return; }
+    if ($session_view === 'homework') {
+        tfp_facilitator_meetings_render_session_homework($cohort, absint($_GET['tfp_meeting_week'] ?? 1));
+        return;
+    }
+    if ($session_view === 'exercise') {
+        tfp_facilitator_meetings_render_session_exercise($cohort, absint($_GET['tfp_meeting_week'] ?? 1));
+        return;
+    }
+    if ($session_view === 'notes') {
+        tfp_facilitator_meetings_render_session_notes($cohort, absint($_GET['tfp_meeting_week'] ?? 1));
+        return;
+    }
+
+    $cohort_id = absint($cohort->ID);
+    $course_id = function_exists('tfp_facilitator_cohort_course_id') ? (int) tfp_facilitator_cohort_course_id($cohort_id) : 0;
+    $weeks = $course_id && function_exists('tfp_ld_get_weeks') ? array_values((array) tfp_ld_get_weeks($course_id)) : [];
+    $students = function_exists('tfp_facilitator_cohort_students') ? array_values(array_map('absint', (array) tfp_facilitator_cohort_students($cohort_id))) : [];
+    $current_week = $course_id && function_exists('tfp_facilitator_cohort_week') ? (int) tfp_facilitator_cohort_week($cohort_id, $course_id) : 1;
+    $week_number = isset($_GET['tfp_meeting_week']) ? absint($_GET['tfp_meeting_week']) : $current_week;
+    $week_number = $weeks ? min(max(1, $week_number), count($weeks)) : 0;
+    $lesson = $week_number ? ($weeks[$week_number - 1] ?? null) : null;
+    $course_title = $course_id ? get_the_title($course_id) : __('Course', 'tfp-dashboard');
+    $schedule = (string) get_post_meta($cohort_id, '_schedule_text', true);
+    $start_date = (string) get_post_meta($cohort_id, '_start_date', true);
+    $meeting_rows = function_exists('tfp_facilitator_meetings_rows') ? (array) tfp_facilitator_meetings_rows([$cohort]) : [];
+    $meeting_row = null;
+    foreach ($meeting_rows as $row) {
+        if ((int) $row['week_number'] === $week_number) {
+            $meeting_row = $row;
+            break;
+        }
+    }
+    $meeting_url = $meeting_row['meeting_url'] ?? ($lesson ? (string) get_post_meta($lesson->ID, 'tfp_week_meeting_discord_url', true) : '');
+    $description = $meeting_row['description'] ?? ($lesson ? wp_strip_all_tags((string) get_post_meta($lesson->ID, 'tfp_week_meeting_description', true)) : '');
+    $facilitator_name = $meeting_row['facilitator'] ?? ($lesson ? wp_strip_all_tags((string) get_post_meta($lesson->ID, 'tfp_week_facilitator_name', true)) : '');
+    $meeting_notes = $meeting_row['notes'] ?? ($lesson ? wp_strip_all_tags((string) get_post_meta($lesson->ID, 'tfp_week_meeting_facilitator_notes', true)) : '');
+    $meeting_date = $meeting_row ? trim($meeting_row['date_label'] . ' • ' . $meeting_row['time_label']) : __('Schedule not set', 'tfp-dashboard');
+    $base_url = tfp_facilitator_meetings_url();
+    $back_url = remove_query_arg(['tfp_meeting_cohort_id', 'tfp_meeting_week', 'tfp_meeting_student_page'], $base_url);
+
+
+    // Concept mastery is calculated from actual LearnDash completion and saved grade records.
+    $mastery = [];
+    if (function_exists('tfp_facilitator_cohorts_section_groups') && function_exists('tfp_facilitator_cohorts_section_progress')) {
+        foreach (tfp_facilitator_cohorts_section_groups($weeks) as $group) {
+            $progress = tfp_facilitator_cohorts_section_progress($students, $group);
+            $mastery[] = [
+                'title' => (string) $group['name'],
+                'percent' => (int) $progress['percent'],
+                'grade' => (string) ($progress['avg_grade'] ?? ''),
+            ];
+        }
+    }
+    $strongest = $mastery;
+    $weakest = $mastery;
+    usort($strongest, static fn($a, $b) => $b['percent'] <=> $a['percent']);
+    usort($weakest, static fn($a, $b) => $a['percent'] <=> $b['percent']);
+    $strongest = array_slice($strongest, 0, 2);
+    $weakest = array_slice($weakest, 0, 2);
+
+    // Convert stored assessment results into the letter-grade chips used by the design.
+    $result_percent = static function ($result) {
+        if (!is_array($result) || !isset($result['score'], $result['total']) || !is_numeric($result['score']) || !is_numeric($result['total']) || (float) $result['total'] <= 0) {
+            return null;
+        }
+        return (float) $result['score'] / (float) $result['total'] * 100;
+    };
+    $performance = [];
+    foreach ($students as $student_id) {
+        $student = get_userdata($student_id);
+        if (!$student) {
+            continue;
+        }
+        $progress = $lesson && function_exists('tfp_ld_get_week_progress') ? (array) tfp_ld_get_week_progress($student_id, $lesson->ID) : [];
+        $homework_progress = $lesson && function_exists('tfp_week_homework_progress') ? (array) tfp_week_homework_progress($student_id, $lesson->ID) : [];
+        $homework_percent = !empty($homework_progress['total']) ? ((int) $homework_progress['completed'] / (int) $homework_progress['total']) * 100 : null;
+        $quiz_percent = $lesson && function_exists('tfp_week_get_quiz_result') ? $result_percent(tfp_week_get_quiz_result($student_id, $lesson->ID)) : null;
+        $test_percent = $lesson && function_exists('tfp_week_get_test_result') ? $result_percent(tfp_week_get_test_result($student_id, $lesson->ID)) : null;
+        $homework_status = $lesson && function_exists('tfp_facilitator_roster_work_status')
+            ? tfp_facilitator_roster_work_status($student_id, $lesson->ID, 'homework')
+            : ['label' => __('Not Started', 'tfp-dashboard'), 'tone' => 'neutral'];
+        $quiz_status = $lesson && function_exists('tfp_facilitator_roster_work_status')
+            ? tfp_facilitator_roster_work_status($student_id, $lesson->ID, 'quiz')
+            : ['label' => __('Not Started', 'tfp-dashboard'), 'tone' => 'neutral'];
+        $test_status = $lesson && function_exists('tfp_facilitator_roster_work_status')
+            ? tfp_facilitator_roster_work_status($student_id, $lesson->ID, 'test')
+            : ['label' => __('Not Started', 'tfp-dashboard'), 'tone' => 'neutral'];
+        $homework_label = in_array($homework_status['tone'], ['warning', 'danger'], true)
+            ? __('Needs Review', 'tfp-dashboard')
+            : ($homework_percent !== null ? tfp_facilitator_meetings_letter($homework_percent) : '—');
+        $quiz_label = in_array($quiz_status['tone'], ['warning', 'danger'], true)
+            ? __('Needs Review', 'tfp-dashboard')
+            : ($quiz_percent !== null ? tfp_facilitator_meetings_letter($quiz_percent) : '—');
+        $test_label = in_array($test_status['tone'], ['warning', 'danger'], true)
+            ? __('Needs Review', 'tfp-dashboard')
+            : ($test_percent !== null ? tfp_facilitator_meetings_letter($test_percent) : '—');
+        $performance[] = [
+            'id' => $student_id,
+            'name' => $student->display_name ?: $student->user_email,
+            'reading' => !empty($progress['reading']) ? __('Completed', 'tfp-dashboard') : __('Not Started', 'tfp-dashboard'),
+            'reading_tone' => !empty($progress['reading']) ? 'success' : 'neutral',
+            'homework' => $homework_label,
+            'homework_tone' => $homework_status['tone'] ?? 'neutral',
+            'quiz' => $quiz_label,
+            'quiz_tone' => $quiz_status['tone'] ?? 'neutral',
+            'test' => $test_label,
+            'test_tone' => $test_status['tone'] ?? 'neutral',
+            'grade' => $lesson && function_exists('tfp_grade_get_week') ? (string) tfp_grade_get_week($student_id, $lesson->ID) : '',
+        ];
+    }
+    usort($performance, static fn($a, $b) => strcasecmp($a['name'], $b['name']));
+
+    // Queue rows are generated from the same live student statuses shown in the performance grid.
+    $queue_display_items = [];
+    foreach ($performance as $student_row) {
+        if (in_array($student_row['test_tone'], ['warning', 'danger'], true)) {
+            $queue_display_items[] = [
+                'title' => __('Test Review Required', 'tfp-dashboard'),
+                'student' => $student_row['name'],
+                'button' => __('Review Test', 'tfp-dashboard'),
+                'icon' => 'action-warning',
+                'button_icon' => 'unlock',
+                'url' => tfp_facilitator_meetings_session_url($cohort_id, $week_number, 'tests'),
+            ];
+        }
+        if (in_array($student_row['homework_tone'], ['warning', 'danger'], true)) {
+            $queue_display_items[] = [
+                'title' => __('Grade Homework', 'tfp-dashboard'),
+                'student' => $student_row['name'],
+                'button' => __('Grade Now', 'tfp-dashboard'),
+                'icon' => 'action-warning',
+                'button_icon' => 'grades',
+                'url' => add_query_arg(['tfp_homework_course' => $course_id, 'tfp_homework_cohort_filter' => $cohort_id], tfp_dashboard_get_url('tfp-dashboard-facilitator-homework')),
+            ];
+        }
+    }
+    $queue_display_items[] = [
+        'title' => __('Publish Weekly Meeting Notes', 'tfp-dashboard'),
+        'student' => sprintf(__('Week %d: Add facilitator notes for this session', 'tfp-dashboard'), $week_number),
+        'button' => __('Add Note', 'tfp-dashboard'),
+        'icon' => 'action-publish',
+        'button_icon' => 'doc',
+        'url' => tfp_facilitator_meetings_session_url($cohort_id, $week_number, 'notes'),
+    ];
+    $student_page = max(1, absint($_GET['tfp_meeting_student_page'] ?? 1));
+    $per_page = 7;
+    $total_students = count($performance);
+    $total_pages = max(1, (int) ceil($total_students / $per_page));
+    $student_page = min($student_page, $total_pages);
+    $visible_students = array_slice($performance, ($student_page - 1) * $per_page, $per_page);
+    $from = $total_students ? (($student_page - 1) * $per_page) + 1 : 0;
+    $to = min($student_page * $per_page, $total_students);
+
+    $crumb_meetings = add_query_arg(['tfp_meeting_tab' => 'upcoming'], $base_url);
+    ?>
+    <header class="tfp-dash-pageheader tfp-meeting-cohort-header">
+        <button type="button" class="tfp-dash-pageheader__mobile-toggle" data-tfp-sidebar-toggle aria-label="<?php esc_attr_e('Open facilitator menu', 'tfp-dashboard'); ?>"><?php echo tfp_dashboard_icon('toggle'); ?></button>
+        <nav class="tfp-meeting-cohort-header__crumb" aria-label="<?php esc_attr_e('Breadcrumb', 'tfp-dashboard'); ?>">
+            <a href="<?php echo esc_url(tfp_dashboard_get_url('tfp-dashboard-facilitator-home')); ?>"><?php esc_html_e('Facilitator', 'tfp-dashboard'); ?></a>
+            <span aria-hidden="true">/</span>
+            <a href="<?php echo esc_url($crumb_meetings); ?>"><?php esc_html_e('Meetings', 'tfp-dashboard'); ?></a>
+            <span aria-hidden="true">/</span>
+            <strong><?php echo esc_html($cohort->post_title); ?></strong>
+        </nav>
+        <div class="tfp-meeting-cohort-header__main">
+            <div>
+                <h1><?php echo esc_html($cohort->post_title); ?></h1>
+                <p><?php echo esc_html(trim($course_title . ($schedule ? ' • ' . $schedule : ''))); ?></p>
+            </div>
+            <a class="tfp-dash-btn tfp-dash-btn--primary" href="<?php echo esc_url($back_url); ?>"><span aria-hidden="true">↩</span><?php esc_html_e('Back to All Meetings', 'tfp-dashboard'); ?></a>
+        </div>
+    </header>
+
+    <div class="tfp-meeting-cohort-page" data-tfp-meeting-cohort>
+        <div class="tfp-meeting-cohort__toolbar">
+            <?php
+            $toolbar_lesson_title = $lesson ? trim((string) $lesson->post_title) : '';
+            // Course lesson titles sometimes already include their week number.
+            // Avoid rendering "Week 09: Week 09: ..." in the toolbar.
+            if ($toolbar_lesson_title !== '') {
+                $toolbar_lesson_title = preg_replace('/^Week\s*0*' . preg_quote((string) $week_number, '/') . '\s*[:\-–—]\s*/i', '', $toolbar_lesson_title);
+            }
+            ?>
+            <h2><?php echo $lesson ? esc_html(sprintf(__('Week %1$02d: %2$s', 'tfp-dashboard'), $week_number, $toolbar_lesson_title)) : esc_html__('Weekly Session', 'tfp-dashboard'); ?></h2>
+            <div class="tfp-meeting-cohort__controls">
+                <form method="get" class="tfp-meeting-cohort__week-form">
+                    <input type="hidden" name="tfp_meeting_cohort_id" value="<?php echo esc_attr($cohort_id); ?>">
+                    <label class="screen-reader-text" for="tfp-meeting-week"><?php esc_html_e('Select week', 'tfp-dashboard'); ?></label>
+                    <select id="tfp-meeting-week" name="tfp_meeting_week" data-tfp-meeting-week>
+                        <?php foreach ($weeks as $index => $week): ?>
+                            <option value="<?php echo esc_attr($index + 1); ?>" <?php selected($week_number, $index + 1); ?>><?php echo esc_html(sprintf(__('Week %1$d: %2$s', 'tfp-dashboard'), $index + 1, $week->post_title)); ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </form>
+                <a class="tfp-dash-btn tfp-dash-btn--primary tfp-meeting-attendance-open" href="<?php echo esc_url(add_query_arg(['tfp_meeting_cohort_id' => $cohort_id, 'tfp_meeting_week' => $week_number, 'tfp_meeting_session_view' => 'attendance'], $base_url)); ?>"><?php esc_html_e('Attendance', 'tfp-dashboard'); ?></a>
+                <button type="button" class="tfp-dash-btn tfp-dash-btn--primary" data-tfp-export-meeting-report><?php echo tfp_dashboard_icon('doc'); ?><span><?php esc_html_e('Export Report', 'tfp-dashboard'); ?></span></button>
+            </div>
+        </div>
+
+        <div class="tfp-meeting-cohort__top-grid">
+            <section class="tfp-dash-panel tfp-meeting-session-card">
+                <div class="tfp-meeting-cohort__panel-title"><h3><?php esc_html_e('Meeting Session Flow', 'tfp-dashboard'); ?></h3></div>
+                <?php if ($lesson): ?>
+                    <div class="tfp-meeting-session-card__body">
+                        <div class="tfp-meeting-session-card__date"><?php echo tfp_dashboard_icon('calendar'); ?><span><?php echo esc_html($meeting_date); ?></span></div>
+                        <h4><?php echo esc_html($lesson->post_title); ?></h4>
+                        <?php if ($description): ?><p><?php echo esc_html($description); ?></p><?php endif; ?>
+                        <?php if ($facilitator_name): ?><small><?php echo esc_html($facilitator_name); ?></small><?php endif; ?>
+                        <?php if ($meeting_url): ?>
+                            <a class="tfp-dash-btn tfp-dash-btn--primary tfp-meeting-session-card__join" href="<?php echo esc_url($meeting_url); ?>" target="_blank" rel="noopener noreferrer"><?php echo tfp_dashboard_icon('send'); ?><span><?php esc_html_e('Start Weekly Live Session Now', 'tfp-dashboard'); ?></span></a>
+                        <?php else: ?>
+                            <p class="tfp-meeting-session-card__missing"><?php esc_html_e('A live meeting link has not been added for this week yet.', 'tfp-dashboard'); ?></p>
+                        <?php endif; ?>
+                        <?php if ($meeting_notes): ?><details class="tfp-meeting-session-card__notes"><summary><?php esc_html_e('Facilitator meeting notes', 'tfp-dashboard'); ?></summary><p><?php echo esc_html($meeting_notes); ?></p></details><?php endif; ?>
+                        <a class="tfp-dash-btn-second tfp-meeting-session-card__attendance-link" href="<?php echo esc_url(add_query_arg(['tfp_meeting_cohort_id' => $cohort_id, 'tfp_meeting_week' => $week_number, 'tfp_meeting_session_view' => 'attendance'], $base_url)); ?>"><?php esc_html_e('Manage Attendance', 'tfp-dashboard'); ?> <span aria-hidden="true">→</span></a>
+                    </div>
+                <?php else: ?>
+                    <div class="tfp-facilitator-empty"><?php esc_html_e('No LearnDash weeks are linked to this cohort course.', 'tfp-dashboard'); ?></div>
+                <?php endif; ?>
+            </section>
+
+            <section class="tfp-dash-panel tfp-meeting-queue-card">
+                <div class="tfp-meeting-cohort__panel-title">
+                    <div><h3><?php esc_html_e('Action Fulfillment Queue', 'tfp-dashboard'); ?></h3><p><?php esc_html_e('Tasks that need your Attention, Actions and Submission.', 'tfp-dashboard'); ?></p></div>
+                    <a href="<?php echo esc_url(tfp_dashboard_get_url('tfp-dashboard-facilitator-home') . '#tfp-facilitator-review-list'); ?>"><?php esc_html_e('View All', 'tfp-dashboard'); ?></a>
+                </div>
+                <div class="tfp-meeting-queue-card__list">
+                    <?php foreach ($queue_display_items as $item): ?>
+                        <article class="tfp-meeting-queue-item">
+                            <span class="tfp-meeting-queue-item__icon"><?php echo tfp_dashboard_icon($item['icon']); ?></span>
+                            <div class="tfp-meeting-queue-item__copy"><strong><?php echo esc_html($item['title']); ?></strong><small><?php echo esc_html($item['student']); ?></small></div>
+                            <a class="tfp-dash-btn tfp-dash-btn--primary" href="<?php echo esc_url($item['url']); ?>"><?php echo tfp_dashboard_icon($item['button_icon']); ?><span><?php echo esc_html($item['button']); ?></span></a>
+                        </article>
+                    <?php endforeach; ?>
+                    <?php if (!$queue_display_items): ?><div class="tfp-facilitator-empty"><?php esc_html_e('No action items require attention right now.', 'tfp-dashboard'); ?></div><?php endif; ?>
+                </div>
+            </section>
+
+            <section class="tfp-dash-panel tfp-meeting-mastery-card">
+                <div class="tfp-meeting-cohort__panel-title"><h3><?php esc_html_e('Concept Mastery', 'tfp-dashboard'); ?></h3></div>
+                <?php foreach ([['title' => __('Strongest Understanding', 'tfp-dashboard'), 'items' => $strongest, 'tone' => 'strong'], ['title' => __('Most Missed Concepts', 'tfp-dashboard'), 'items' => $weakest, 'tone' => 'weak']] as $group): ?>
+                    <div class="tfp-meeting-mastery-group tfp-meeting-mastery-group--<?php echo esc_attr($group['tone']); ?>">
+                        <h4><?php echo esc_html($group['title']); ?></h4>
+                        <?php if ($group['items']): foreach ($group['items'] as $item): ?>
+                            <div class="tfp-meeting-mastery-row">
+                                <div><span><?php echo esc_html($item['title']); ?></span><strong><?php echo esc_html($item['percent']); ?>%</strong></div>
+                                <div class="tfp-meeting-mastery-bar"><span style="width:<?php echo esc_attr($item['percent']); ?>%"></span></div>
+                            </div>
+                        <?php endforeach; else: ?>
+                            <p class="tfp-meeting-mastery-empty"><?php esc_html_e('No saved weekly progress is available yet.', 'tfp-dashboard'); ?></p>
+                        <?php endif; ?>
+                    </div>
+                <?php endforeach; ?>
+            </section>
+        </div>
+
+        <section class="tfp-dash-panel tfp-meeting-performance-card">
+            <div class="tfp-meeting-cohort__panel-title"><h3><?php esc_html_e('Weekly Performance Grid', 'tfp-dashboard'); ?></h3></div>
+            <div class="tfp-dash-table-wrap tfp-meeting-performance-wrap">
+                <table class="tfp-dash-table tfp-meeting-performance-table" data-tfp-meeting-report-table>
+                    <thead><tr>
+                        <th><?php esc_html_e('Disciples', 'tfp-dashboard'); ?></th>
+                        <th><?php esc_html_e('Reading', 'tfp-dashboard'); ?></th>
+                        <th><?php esc_html_e('Homework', 'tfp-dashboard'); ?></th>
+                        <th><?php esc_html_e('Quiz', 'tfp-dashboard'); ?></th>
+                        <th><?php esc_html_e('Test', 'tfp-dashboard'); ?></th>
+                        <th><?php esc_html_e('Weekly Grade', 'tfp-dashboard'); ?></th>
+                        <th><?php esc_html_e('Action', 'tfp-dashboard'); ?></th>
+                    </tr></thead>
+                    <tbody>
+                    <?php foreach ($visible_students as $row):
+                        $profile_url = add_query_arg('tfp_student_id', $row['id'], tfp_dashboard_get_url('tfp-dashboard-facilitator-student'));
+                        $action_url = $profile_url;
+                        $action_label = __('View Profile', 'tfp-dashboard');
+                        if (in_array($row['homework_tone'], ['warning', 'danger'], true)) {
+                            $action_url = add_query_arg(['tfp_homework_course' => $course_id, 'tfp_homework_cohort_filter' => $cohort_id], tfp_dashboard_get_url('tfp-dashboard-facilitator-homework'));
+                            $action_label = __('Review Homework', 'tfp-dashboard');
+                        } elseif (in_array($row['test_tone'], ['warning', 'danger'], true)) {
+                            $action_url = tfp_facilitator_meetings_session_url($cohort_id, $week_number, 'tests');
+                            $action_label = __('Review Test', 'tfp-dashboard');
+                        }
+                        ?>
+                        <tr>
+                            <td><strong><?php echo esc_html($row['name']); ?></strong></td>
+                            <td><span class="tfp-meeting-work-status tfp-meeting-work-status--<?php echo esc_attr($row['reading_tone']); ?>"><?php echo esc_html($row['reading']); ?></span></td>
+                            <?php foreach (['homework', 'quiz', 'test'] as $key): ?><td><span class="tfp-meeting-grade tfp-meeting-grade--<?php echo esc_attr($row[$key . '_tone']); ?>"><?php echo esc_html($row[$key]); ?></span></td><?php endforeach; ?>
+                            <td><span class="tfp-meeting-grade"><?php echo esc_html($row['grade'] ?: __('Upcoming', 'tfp-dashboard')); ?></span></td>
+                            <td><a class="tfp-dash-btn-small tfp-dash-btn--primary" href="<?php echo esc_url($action_url); ?>"><?php echo esc_html($action_label); ?></a></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    <?php if (!$visible_students): ?><tr><td colspan="7"><div class="tfp-facilitator-empty"><?php esc_html_e('No disciples are assigned to this cohort.', 'tfp-dashboard'); ?></div></td></tr><?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
+            <footer class="tfp-meeting-performance-pagination">
+                <span><?php echo esc_html($from . ' - ' . $to . ' of ' . $total_students . ' items'); ?></span>
+                <div>
+                    <?php if ($student_page > 1): ?><a href="<?php echo esc_url(add_query_arg(['tfp_meeting_cohort_id' => $cohort_id, 'tfp_meeting_week' => $week_number, 'tfp_meeting_student_page' => $student_page - 1], $base_url)); ?>"><?php esc_html_e('‹ Previous', 'tfp-dashboard'); ?></a><?php endif; ?>
+                    <?php if ($student_page < $total_pages): ?><a class="tfp-dash-btn-small tfp-dash-btn--primary" href="<?php echo esc_url(add_query_arg(['tfp_meeting_cohort_id' => $cohort_id, 'tfp_meeting_week' => $week_number, 'tfp_meeting_student_page' => $student_page + 1], $base_url)); ?>"><?php esc_html_e('Next ›', 'tfp-dashboard'); ?></a><?php endif; ?>
+                </div>
+            </footer>
+        </section>
+    </div>
+    <?php
+}
+
 function tfp_facilitator_meetings_render()
 {
     if (!function_exists('tfp_dashboard_user_is_staff') || !tfp_dashboard_user_is_staff()) {
@@ -439,8 +1811,33 @@ function tfp_facilitator_meetings_render()
     }
 
     $cohorts = tfp_facilitator_meetings_cohorts();
+    $selected_cohort_id = absint($_GET['tfp_meeting_cohort_id'] ?? 0);
+    if ($selected_cohort_id) {
+        $selected_cohort = null;
+        foreach ($cohorts as $assigned_cohort) {
+            if (absint($assigned_cohort->ID) === $selected_cohort_id) {
+                $selected_cohort = $assigned_cohort;
+                break;
+            }
+        }
+        if (!$selected_cohort) {
+            wp_die(esc_html__('You do not have access to this cohort.', 'tfp-dashboard'), '', ['response' => 403]);
+        }
+        $selected_course_id = function_exists('tfp_facilitator_cohort_course_id') ? (int) tfp_facilitator_cohort_course_id($selected_cohort_id) : 0;
+        $selected_weeks = $selected_course_id && function_exists('tfp_ld_get_weeks') ? array_values((array) tfp_ld_get_weeks($selected_course_id)) : [];
+        $selected_current_week = $selected_course_id && function_exists('tfp_facilitator_cohort_week') ? (int) tfp_facilitator_cohort_week($selected_cohort_id, $selected_course_id) : 1;
+        $selected_week_number = isset($_GET['tfp_meeting_week']) ? absint($_GET['tfp_meeting_week']) : $selected_current_week;
+        $selected_week_number = $selected_weeks ? min(max(1, $selected_week_number), count($selected_weeks)) : 0;
+        if (sanitize_key($_GET['tfp_meeting_view'] ?? '') === 'attendance' && $selected_week_number > 0) {
+            $selected_students = function_exists('tfp_facilitator_cohort_students') ? array_values(array_map('absint', (array) tfp_facilitator_cohort_students($selected_cohort_id))) : [];
+            tfp_facilitator_meetings_render_session_attendance($selected_cohort, $selected_week_number);
+        } else {
+            tfp_facilitator_meetings_render_cohort_dashboard($selected_cohort);
+        }
+        return;
+    }
     $rows = tfp_facilitator_meetings_rows($cohorts);
-    $now = current_time('timestamp');
+    $now = current_time('timestamp', true);
 
     $upcoming_all = array_values(array_filter($rows, static fn($row) => (int) $row['timestamp'] >= $now));
     $past_all = array_values(array_filter($rows, static fn($row) => (int) $row['timestamp'] < $now));
@@ -716,7 +2113,7 @@ function tfp_facilitator_meetings_render()
                                         <?php if ($row['meeting_status'] === 'upcoming'): ?>
                                             <button type="button" class="tfp-meetings-action-btn tfp-meetings-action-btn--skip tfp-dash-btn-small tfp-dash--outline" data-tfp-skip="<?php echo esc_attr(wp_json_encode($row)); ?>"><?php esc_html_e('Skip', 'tfp-dashboard'); ?></button>
                                         <?php endif; ?>
-                                        <button type="button" class="tfp-meetings-action-btn tfp-dash-btn-small tfp-dash-btn--primary" data-tfp-meeting="<?php echo esc_attr(wp_json_encode($row)); ?>"><?php esc_html_e('View', 'tfp-dashboard'); ?></button>
+                                        <a class="tfp-meetings-action-btn tfp-dash-btn-small tfp-dash-btn--primary" href="<?php echo esc_url(add_query_arg(['tfp_meeting_cohort_id' => $row['cohort_id'], 'tfp_meeting_week' => $row['week_number']], $meeting_url)); ?>"><?php esc_html_e('View', 'tfp-dashboard'); ?></a>
                                     </div>
                                 </td>
                             </tr>

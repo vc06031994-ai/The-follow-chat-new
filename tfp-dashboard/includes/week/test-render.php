@@ -81,8 +81,13 @@ function tfp_dashboard_render_week_test_tab($week, $user_id)
     $meeting_unlocked = $has_result || $test_done;
     $graded_at     = $has_result && !empty($result['graded_at']) ? $result['graded_at'] : '';
 
+    // Suggested Review links can open the answer-review panel directly.
+    $open_review = $has_result && isset($_GET['review']) && sanitize_key(wp_unslash($_GET['review'])) === 'answers';
+
     // Initial state for the JS engine.
-    if ($has_result || $test_done) {
+    if ($open_review) {
+        $initial_state = 'state-review';
+    } elseif ($has_result || $test_done) {
         $initial_state = 'state-result';
     } else {
         // Always show the screenshot-style entry screen when the test page is
@@ -207,7 +212,7 @@ function tfp_dashboard_render_week_test_tab($week, $user_id)
                     <div class="tfp-test-result__actions">
                         <button type="button" class="tfp-dash-btn tfp-dash-btn--primary tfp-test-review-answers-btn"><?php esc_html_e('Review Answers', 'tfp-dashboard'); ?></button>
                         <?php if ($meeting_unlocked) : ?>
-                            <a href="<?php echo esc_url($meeting_url); ?>" class="tfp-dash-btn tfp-reded-btn"><?php esc_html_e('Continue to Weekly Meeting', 'tfp-dashboard'); ?></a>
+                            <a href="<?php echo esc_url($meeting_url); ?>" class="tfp-dash-btn tfp-reded-btn"><?php esc_html_e('Continue to Weekly Meeting', 'tfp-dashboard'); ?> <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M4.5 2.5L8.5 6L4.5 9.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
                         <?php endif; ?>
                         <?php if ($retake_ok) : ?>
                             <button type="button" class="tfp-dash-btn tfp-reded-btn tfp-test-retake-btn"><?php esc_html_e('Retake Test', 'tfp-dashboard'); ?></button>
@@ -218,7 +223,7 @@ function tfp_dashboard_render_week_test_tab($week, $user_id)
         </div>
 
         <!-- ============================= STATE 4: REVIEW ============================= -->
-        <div class="tfp-test-panel tfp-test-state-review" hidden>
+        <div class="tfp-test-panel tfp-test-state-review" <?php echo ($initial_state === 'state-review') ? '' : 'hidden'; ?>>
             <?php if ($has_result && !empty($result['results'])) : ?>
                 <h2 class="tfp-test-title"><?php esc_html_e('Review Answers:', 'tfp-dashboard'); ?></h2>
 
@@ -278,7 +283,7 @@ function tfp_dashboard_render_week_test_tab($week, $user_id)
     <!-- Keep this footer outside the centered 803px test content column. -->
     <div class="tfp-test-back" <?php echo ($initial_state === 'state-start') ? '' : 'hidden'; ?>>
         <a href="<?php echo esc_url($quiz_url); ?>" class="tfp-dash-btn tfp-dash-btn--primary tfp-test-back-link">
-            <svg xmlns="http://www.w3.org/2000/svg" width="5" height="8" viewBox="0 0 5 8" fill="none" aria-hidden="true"><path d="M4.93994 0.94L1.88661 4L4.93994 7.06L3.99994 8L-5.88141e-05 4L3.99994 -4.10887e-08L4.93994 0.94Z" fill="currentColor"/></svg>
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M7.5 2.5L3.5 6L7.5 9.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <?php esc_html_e('Back to Homework', 'tfp-dashboard'); ?>
         </a>
     </div>

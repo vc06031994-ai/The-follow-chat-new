@@ -89,7 +89,35 @@
                 '</div>');
         }
 
-             // Thank-you screen: close register popup and open login popup
+             // Select a login panel without changing the normal Customer Login default.
+        function setTfpLoginMode(mode) {
+            if (mode !== 'student' && mode !== 'customer') {
+                mode = 'customer';
+            }
+
+            $('.tfp-login-form-container').each(function () {
+                var $container = $(this);
+
+                $container.find('.tfp-login-mode-btn').each(function () {
+                    var $button = $(this);
+                    var isActive = $button.data('tfp-login-mode') === mode;
+
+                    $button.toggleClass('is-active', isActive)
+                        .attr('aria-selected', isActive ? 'true' : 'false');
+                });
+
+                $container.find('[data-tfp-login-panel]').each(function () {
+                    var $panel = $(this);
+                    var isActive = $panel.data('tfp-login-panel') === mode;
+
+                    $panel.prop('hidden', !isActive)
+                        .toggleClass('is-active', isActive);
+                });
+            });
+        }
+
+        // Thank-you screen: open Student Login after a program registration.
+        // The regular login popup remains on Customer Login for e-commerce customers.
         $(document).on('click', '.js-tfp-thankyou-login', function (e) {
             e.preventDefault();
 
@@ -99,15 +127,34 @@
 
                 if (typeof elementorProFrontend !== 'undefined' && elementorProFrontend.modules && elementorProFrontend.modules.popup) {
                     elementorProFrontend.modules.popup.closePopup({ id: registerId }, e);
+
+                    // Carry the intended login mode through popup replacement.
+                    // Elementor may clone/re-render the login popup after showPopup,
+                    // so set the mode both before and after opening it.
+                    window.tfpNextLoginMode = 'student';
+                    setTfpLoginMode('student');
+
                     setTimeout(function () {
                         elementorProFrontend.modules.popup.showPopup({ id: loginId });
-                    }, 100);
+                        setTimeout(function () {
+                            setTfpLoginMode('student');
+                            window.tfpNextLoginMode = '';
+                        }, 250);
+                    }, 150);
                 } else {
                     console.warn('Elementor Pro Popup API is not available.');
                 }
             }
         });
 
+
+        // When the login popup is opened from a registration thank-you state,
+        // always initialize its tab as Student. Normal popup openings stay Customer.
+        $(document).on('click', '.elementor-popup-modal', function () {
+            if (window.tfpNextLoginMode === 'student') {
+                setTfpLoginMode('student');
+            }
+        });
 
         // Switch between Customer password login and Student magic-link login.
         $(document).on('click', '.tfp-login-mode-btn', function () {

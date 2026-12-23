@@ -1,0 +1,349 @@
+/* Admin > Users > System Health - scoped styles matching the supplied reference. */
+.tfp-admin-system-health .tfp-admin-main { min-width: 0; }
+.tfp-admin-system-health .tfp-admin-breadcrumb {
+    height: 50px;
+    padding-right: 50px;
+    padding-left: 50px;
+}
+.tfp-admin-system-health .tfp-admin-system-health-header {
+    box-sizing: border-box;
+    height: 113px;
+    min-height: 113px;
+    padding-right: 50px;
+    padding-left: 50px;
+    align-items: center;
+    border-bottom: 1px solid #650d12;
+}
+.tfp-admin-system-health .tfp-admin-system-health-header h1 {
+    margin: 0 0 10px;
+    color: #171717;
+    font-size: clamp(28px, 3vw, 40px);
+    font-weight: 700;
+    line-height: 1.12;
+}
+.tfp-admin-system-health .tfp-admin-system-health-header p {
+    margin: 0;
+    color: #282828;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 16px;
+    line-height: 1.45;
+}
+.tfp-admin-system-health .tfp-admin-health-refresh {
+    display: inline-flex;
+    min-height: 42px;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 0 16px;
+    border-radius: 7px;
+    background: #006c72;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+}
+.tfp-admin-system-health .tfp-admin-health-refresh:hover,
+.tfp-admin-system-health .tfp-admin-system-health-view:hover { background: #00585e; color: #fff; }
+.tfp-admin-system-health .tfp-admin-health-refresh span { font-size: 22px; line-height: 1; }
+.tfp-admin-system-health-content {
+    padding: 30px 50px 42px;
+}
+.tfp-admin-system-health-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0 5px 19px;
+}
+.tfp-admin-system-health-filters select,
+.tfp-admin-system-health-filters input {
+    box-sizing: border-box;
+    height: 36px;
+    border: 1px solid var(--tfp-dash-border, rgba(0, 0, 0, .08));
+    border-radius: 8px;
+    background-color: var(--tfp-dash-bg, #FFFFFF);
+    color: var(--tfp-dash-text, #151411);
+    font-family: var(--tfp-dash-font);
+    font-size: 13px;
+}
+.tfp-admin-system-health-filters select { width: 137px; padding: 0 28px 0 10px; }
+.tfp-admin-system-health-filters .tfp-admin-health-search {
+    display: flex;
+    width: 202px;
+    height: 36px;
+    align-items: center;
+    gap: 8px;
+    padding: 0 10px;
+    border: 1px solid var(--tfp-dash-border, rgba(0, 0, 0, .08));
+    border-radius: 8px;
+    background: var(--tfp-dash-bg, #FFFFFF);
+    color: var(--tfp-dash-text, #151411);
+    font-family: var(--tfp-dash-font);
+    font-size: 13px;
+    box-sizing: border-box;
+}
+.tfp-admin-system-health-filters .tfp-admin-health-search span { font-size: 20px; line-height: 1; }
+.tfp-admin-system-health-filters .tfp-admin-health-search input {
+    width: 100%;
+    min-width: 0;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--tfp-dash-text, #151411);
+    font: 400 13px/34px var(--tfp-dash-font);
+}
+.tfp-admin-system-health-filters .tfp-admin-filter-submit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    padding: 0 14px;
+    border: 1px solid var(--tfp-dash-teal, #00666E);
+    border-radius: 8px;
+    background: var(--tfp-dash-teal, #00666E);
+    color: #FFFFFF;
+    font-family: var(--tfp-dash-font);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+    cursor: pointer;
+}
+.tfp-admin-system-health-filters .tfp-admin-filter-submit:hover {
+    border-color: var(--tfp-dash-teal-dark, #00505A);
+    background: var(--tfp-dash-teal-dark, #00505A);
+}
+.tfp-admin-system-health-table-panel {
+    overflow: hidden;
+    margin: 0;
+    border: 1px solid #d0d0d0;
+    border-radius: 11px;
+    background: #fff;
+    box-shadow: none;
+}
+/* Table layout, typography, row spacing, borders and actions are inherited
+   from the shared Admin .tfp-admin-overview-table component. */
+.tfp-admin-system-health-table-panel {
+    overflow: hidden;
+    margin: 0;
+}
+.tfp-admin-system-health-table-panel .tfp-admin-overview-table {
+    min-width: 850px;
+    table-layout: fixed;
+    border: 0;
+    border-collapse: collapse;
+    border-spacing: 0;
+}
+.tfp-admin-system-health-table-panel .tfp-admin-overview-table th,
+.tfp-admin-system-health-table-panel .tfp-admin-overview-table td {
+    border-top: 0;
+    border-right: 0;
+    border-bottom: 1px solid #e6e7e8;
+    border-left: 0;
+    padding: 6px 20px;
+    text-align: left;
+    vertical-align: middle;
+}
+.tfp-admin-system-health-table-panel .tfp-admin-overview-table thead th {
+    height: 37px;
+    background: #fcfcfc;
+    font-size: 12px;
+    font-weight: 700;
+}
+.tfp-admin-system-health-table-panel .tfp-admin-overview-table tbody td {
+    height: 37px;
+    font-size: 10px;
+    font-weight: 500;
+}
+.tfp-admin-system-health-table-panel .tfp-admin-overview-table tbody td:first-child strong {
+    font-size: 12px;
+    font-weight: 700;
+}
+.tfp-admin-system-health-table-panel .tfp-admin-overview-table th:nth-child(1) { width: 20%; }
+.tfp-admin-system-health-table-panel .tfp-admin-overview-table th:nth-child(2) { width: 10%; }
+.tfp-admin-system-health-table-panel .tfp-admin-overview-table th:nth-child(3) { width: 11%; }
+.tfp-admin-system-health-table-panel .tfp-admin-overview-table th:nth-child(4) { width: 11%; }
+.tfp-admin-system-health-table-panel .tfp-admin-overview-table th:nth-child(5) { width: 22%; }
+.tfp-admin-system-health-table-panel .tfp-admin-overview-table th:nth-child(6) { width: 15%; }
+.tfp-admin-system-health-table-panel .tfp-admin-overview-table th:nth-child(7) { width: 11%; }
+.tfp-admin-system-health-table-panel .tfp-admin-overview-table td {
+    white-space: normal;
+}
+.tfp-admin-system-health-table-panel .tfp-admin-overview-table td:first-child {
+    white-space: nowrap;
+}
+.tfp-admin-system-health-table-panel .tfp-admin-overview-status {
+    min-width: 58px;
+    border-color: #d5a21b;
+    background: #f8ebc9;
+    color: #191919;
+}
+.tfp-admin-system-health-table-panel .tfp-admin-overview-status.is-active {
+    border-color: #168b79;
+    background: #e2f2ee;
+    color: #075c50;
+}
+.tfp-admin-system-health-table-panel .tfp-admin-system-health-empty {
+    height: 110px;
+    color: #747474;
+    text-align: center;
+}
+@media (max-width: 860px) {
+    .tfp-admin-system-health .tfp-admin-system-health-header { align-items: flex-start; gap: 16px; }
+    .tfp-admin-system-health .tfp-admin-breadcrumb { padding-right: 24px; padding-left: 24px; }
+    .tfp-admin-system-health .tfp-admin-system-health-header { height: auto; min-height: 112px; padding-right: 24px; padding-left: 24px; }
+    .tfp-admin-system-health-content { padding: 22px 24px 32px; }
+    .tfp-admin-system-health-filters { margin-right: 0; margin-left: 0; }
+}
+@media (max-width: 600px) {
+    .tfp-admin-system-health .tfp-admin-system-health-header { height: auto; flex-direction: column; }
+    .tfp-admin-system-health .tfp-admin-health-refresh { align-self: flex-start; }
+    .tfp-admin-system-health-filters > select,
+    .tfp-admin-system-health-filters .tfp-admin-health-search { width: 100%; }
+    .tfp-admin-system-health-filters .tfp-admin-filter-submit { width: 100%; }
+}
+
+/* Keep System Health search icon identical to other Admin search fields. */
+.tfp-admin-system-health-filters .tfp-admin-search-png {
+    flex-basis: 16px;
+}
+
+
+/* Desktop filters stay in one row; smaller screens may wrap using the responsive rules below. */
+@media (min-width: 861px) {
+    .tfp-admin-system-health .tfp-admin-system-health-filters {
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: nowrap !important;
+        align-items: center !important;
+        gap: 8px !important;
+    }
+    .tfp-admin-system-health .tfp-admin-system-health-filters .tfp-admin-health-search {
+        flex: 0 0 202px !important;
+        width: 202px !important;
+    }
+}
+
+/* System Health filters use the same searchable SelectWoo controls as Payments and User Overview. */
+.tfp-admin-system-health .tfp-admin-system-health-filters .select2-container {
+    display: block !important;
+    min-width: 0 !important;
+    width: 137px !important;
+    flex: 0 0 137px !important;
+    font-family: var(--tfp-dash-font) !important;
+}
+
+.tfp-admin-system-health .tfp-admin-system-health-filters .select2-container--default .select2-selection--single {
+    display: block !important;
+    width: 100% !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    border: 1px solid var(--tfp-dash-border, #C4C4C4) !important;
+    border-radius: 8px !important;
+    background: var(--tfp-dash-bg, #FFFFFF) !important;
+    box-sizing: border-box !important;
+}
+
+.tfp-admin-system-health .tfp-admin-system-health-filters .select2-container--default .select2-selection--single .select2-selection__rendered {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    padding: 0 36px 0 12px !important;
+    color: var(--tfp-dash-text, #151411) !important;
+    font: 500 13px/34px var(--tfp-dash-font) !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    box-sizing: border-box !important;
+}
+
+.tfp-admin-system-health .tfp-admin-system-health-filters .select2-container--default .select2-selection--single .select2-selection__arrow {
+    position: absolute !important;
+    top: 0 !important;
+    right: 4px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 28px !important;
+    height: 34px !important;
+    pointer-events: none !important;
+}
+
+.tfp-admin-system-health .tfp-admin-system-health-filters .select2-container--default.select2-container--open .select2-selection--single,
+.tfp-admin-system-health .tfp-admin-system-health-filters .select2-container--default.select2-container--focus .select2-selection--single {
+    border-color: var(--tfp-dash-teal, #00666E) !important;
+    outline: 2px solid rgba(0, 102, 110, .12) !important;
+    outline-offset: 1px !important;
+}
+
+.tfp-admin-system-health .tfp-admin-system-health-filters select#tfp-health-role + .select2-container,
+.tfp-admin-system-health .tfp-admin-system-health-filters select#tfp-health-status + .select2-container,
+.tfp-admin-system-health .tfp-admin-system-health-filters select#tfp-health-system + .select2-container {
+    width: 137px !important;
+    flex: 0 0 137px !important;
+}
+
+@media (max-width: 860px) {
+    .tfp-admin-system-health .tfp-admin-system-health-filters select#tfp-health-role + .select2-container,
+    .tfp-admin-system-health .tfp-admin-system-health-filters select#tfp-health-status + .select2-container,
+    .tfp-admin-system-health .tfp-admin-system-health-filters select#tfp-health-system + .select2-container {
+        width: auto !important;
+        flex: 1 1 150px !important;
+    }
+}
+
+@media (max-width: 600px) {
+    .tfp-admin-system-health .tfp-admin-system-health-filters select#tfp-health-role + .select2-container,
+    .tfp-admin-system-health .tfp-admin-system-health-filters select#tfp-health-status + .select2-container,
+    .tfp-admin-system-health .tfp-admin-system-health-filters select#tfp-health-system + .select2-container {
+        width: 100% !important;
+        min-width: 0 !important;
+        flex: 1 1 100% !important;
+    }
+}
+
+
+/* Disabled spans mirror the shared Admin pagination controls.
+   Active links already carry the shared tfp-admin-overview-* classes. */
+.tfp-admin-system-health-pagination span.tfp-admin-system-health-prev,
+.tfp-admin-system-health-pagination span.tfp-admin-system-health-next {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    font-family: var(--tfp-dash-font);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+    text-decoration: none !important;
+    white-space: nowrap;
+    box-sizing: border-box;
+    cursor: default;
+}
+
+.tfp-admin-system-health-pagination span.tfp-admin-system-health-prev {
+    color: var(--tfp-dash-text, #151411);
+}
+
+.tfp-admin-system-health-pagination span.tfp-admin-system-health-next {
+    min-width: 98px;
+    min-height: 31px;
+    padding: 5px 14px;
+    border: 1px solid var(--tfp-dash-teal, #00666E);
+    border-radius: 7px;
+    background: var(--tfp-dash-teal, #00666E);
+    color: #FFFFFF !important;
+}
+
+.tfp-admin-system-health-pagination span.tfp-admin-system-health-prev.is-disabled,
+.tfp-admin-system-health-pagination span.tfp-admin-system-health-next.is-disabled {
+    opacity: .4;
+}
+
+/* Neutral state for checks that cannot be verified from available records. */
+.tfp-admin-system-health-table-panel .tfp-admin-overview-status.is-not-verified { border-color: #b8bec5; background: #eef1f4; color: #424a53; }

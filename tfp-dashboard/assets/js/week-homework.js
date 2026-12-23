@@ -109,7 +109,7 @@ document.addEventListener('DOMContentLoaded', function () {
         var isConfirm = typeof onConfirm === 'function';
         var title = isConfirm ? 'Submit Homework' : 'Homework Submitted';
         var buttonsHtml = isConfirm 
-            ? '<button class="tfp-dash-btn tfp-reded-btn" id="tfp-popup-cancel">Cancel</button><button class="tfp-dash-btn tfp-dash-btn--primary" id="tfp-popup-ok">Submit</button>'
+            ? '<button class="tfp-dash-btn tfp-dash-btn--primary" id="tfp-popup-cancel">Cancel</button><button class="tfp-dash-btn tfp-dash-btn--primary" id="tfp-popup-ok">Submit</button>'
             : '<button class="tfp-dash-btn tfp-dash-btn--primary" id="tfp-popup-ok">Close</button>';
 
         popup.innerHTML = '<div class="tfp-submission-popup__box"><h3>' + title + '</h3><p>' + message + '</p><div style="display:flex; gap:12px; justify-content:center;">' + buttonsHtml + '</div></div>';
@@ -166,23 +166,108 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // Review Answers Button - refresh answers via AJAX
+    // Review Answers Button — fetch the latest saved answers and render them.
     var reviewBtn = document.querySelector('.tfp-homework-review-btn');
     if (reviewBtn) {
         reviewBtn.addEventListener('click', function (e) {
             e.preventDefault();
+            var list = document.querySelector('.tfp-week__homework-review-list');
+            reviewBtn.disabled = true;
             fetch(tfpWeekSettings.ajaxUrl, {
                 method: 'POST',
-                body: new URLSearchParams({ action: 'tfp_week_get_homework_answers', tfp_week_nonce: tfpWeekSettings.nonce, lesson_id: lessonId })
+                body: new URLSearchParams({
+                    action: 'tfp_week_get_homework_answers',
+                    tfp_week_nonce: tfpWeekSettings.nonce,
+                    lesson_id: lessonId
+                })
             })
-                .then(r => r.json())
-                .then(res => {
+                .then(function (r) { return r.json(); })
+                .then(function (res) {
+                    if (!res || !res.success || !Array.isArray(res.questions)) {
+                        throw new Error((res && res.message) || 'Unable to load saved answers.');
+                    }
+                    if (list) {
+                        list.replaceChildren();
+                        res.questions.forEach(function (item) {
+                            var card = document.createElement('div');
+                            card.className = 'tfp-week__homework-review-item';
+                            var question = document.createElement('div');
+                            question.className = 'tfp-week__homework-review-q';
+                            var strong = document.createElement('strong');
+                            strong.textContent = 'Q' + item.number + '. ' + item.prompt;
+                            question.appendChild(strong);
+                            var answer = document.createElement('div');
+                            answer.className = 'tfp-week__homework-review-a';
+                            var label = document.createElement('em');
+                            label.textContent = 'Your Answer: ';
+                            answer.appendChild(label);
+                            if (item.type === 'both' && item.yes_no) {
+                                var yesNo = document.createElement('strong');
+                                yesNo.textContent = item.yes_no.charAt(0).toUpperCase() + item.yes_no.slice(1);
+                                answer.appendChild(document.createElement('br'));
+                                answer.appendChild(yesNo);
+                                answer.appendChild(document.createElement('br'));
+                                answer.appendChild(document.createElement('br'));
+                            } else if (item.type !== 'multiple_choice') {
+                                answer.appendChild(document.createElement('br'));
+                            }
+                            answer.appendChild(document.createTextNode(item.answer || '—'));
+                            card.appendChild(question);
+                            card.appendChild(answer);
+                            list.appendChild(card);
+                        });
+                    }
                     switchState('state-review');
                 })
-                .catch(() => {
-                    switchState('state-review');
+                .catch(function (err) {
+                    console.error('TFP homework review:', err);
+                    alert(err.message || 'Unable to load saved homework answers. Please try again.');
+                })
+                .finally(function () {
+                    reviewBtn.disabled = false;
                 });
         });
+    }
+
+    // Persist every currently visible/stored answer before submitting. This prevents
+    // the final debounced autosave from racing the submission request.
+    function saveAllHomeworkAnswers() {
+        if (saveTimeout) {
+            clearTimeout(saveTimeout);
+            saveTimeout = null;
+        }
+
+        var requests = [];
+        qContainers.forEach(function (container) {
+            var qId = container.getAttribute('data-question-id');
+            if (!qId) return;
+
+            var data = new URLSearchParams();
+            data.append('action', 'tfp_week_save_homework_answer');
+            data.append('tfp_week_nonce', tfpWeekSettings.nonce);
+            data.append('lesson_id', lessonId);
+            data.append('question_id', qId);
+
+            var radio = container.querySelector('input[type="radio"][name="hw_' + qId + '"]:checked');
+            if (radio) data.append('selected_index', radio.value);
+            var yn = container.querySelector('input[type="radio"][name="yn_' + qId + '"]:checked');
+            if (yn) data.append('yes_no', yn.value);
+            var text = container.querySelector('textarea[name="text_' + qId + '"]');
+            if (text) data.append('text', text.value);
+
+            // Only send a save request when this question has an answer in the form.
+            if (radio || yn || (text && text.value.trim() !== '')) {
+                requests.push(fetch(tfpWeekSettings.ajaxUrl, { method: 'POST', body: data })
+                    .then(function (response) { return response.json(); })
+                    .then(function (result) {
+                        if (!result || !result.success) {
+                            throw new Error((result && result.message) || 'Unable to save one of your answers.');
+                        }
+                    }));
+            }
+        });
+
+        return Promise.all(requests);
     }
 
     // Submit for Review Button
@@ -202,33 +287,31 @@ document.addEventListener('DOMContentLoaded', function () {
                 data.append('tfp_week_nonce', tfpWeekSettings.nonce);
                 data.append('lesson_id', lessonId);
 
-                fetch(tfpWeekSettings.ajaxUrl, {
-                    method: 'POST',
-                    body: data
-                })
+                saveAllHomeworkAnswers()
+                    .then(function () {
+                        return fetch(tfpWeekSettings.ajaxUrl, {
+                            method: 'POST',
+                            body: data
+                        });
+                    })
                     .then(res => res.json())
                     .then(res => {
                         if (res.success) {
                             isSubmitted = true;
                             hwWrap.setAttribute('data-submitted', '1');
-                            var note = document.getElementById('tfp-submission-note');
-                            if (!note) {
-                                note = document.createElement('div');
-                                note.id = 'tfp-submission-note';
-                                note.style.cssText = 'background:#fdf6e3; border-left:4px solid #bfa100; padding:12px 16px; margin-bottom:20px; color:#5a4a00; font-size:14px; border-radius:4px;';
-                                note.innerHTML = '<strong>Note:</strong> You will not be able to edit the homework questions';
-                                document.querySelector('.tfp-week__homework-state-review').prepend(note);
-                            }
+                            // The submitted-state note is rendered below the heading by the PHP template.
                             switchState('state-review');
-                            // Hide submit controls and enable the next step.
-                            document.querySelectorAll('.tfp-homework-submit-btn').forEach(function (b) {
-                                b.style.display = 'none';
-                            });
-                            document.querySelectorAll('.tfp-homework-next-step-btn').forEach(function (b) {
-                                b.classList.remove('is-disabled');
-                                b.setAttribute('aria-disabled', 'false');
-                                b.removeAttribute('tabindex');
-                            });
+                            // Turn the same footer CTA into the next-step action.
+                            var quizUrl = btn.getAttribute('data-quiz-url');
+                            btn.innerHTML = 'Move to Quiz <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true" style="margin-left:8px;vertical-align:middle;"><path d="M4.5 2.5L8.5 6L4.5 9.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+                            btn.classList.remove('tfp-homework-submit-btn');
+                            btn.classList.add('tfp-homework-next-step-btn');
+                            btn.disabled = false;
+                            btn.setAttribute('aria-disabled', 'false');
+                            btn.removeAttribute('data-quiz-url');
+                            btn.addEventListener('click', function () {
+                                if (quizUrl) window.location.href = quizUrl;
+                            }, { once: true });
                         } else {
                             alert(res.message || 'Error submitting homework.');
                             btn.textContent = originalText;
@@ -236,8 +319,8 @@ document.addEventListener('DOMContentLoaded', function () {
                         }
                     })
                     .catch(err => {
-                        console.error(err);
-                        alert('A network error occurred.');
+                        console.error('TFP homework submission:', err);
+                        alert((err && err.message) || 'A network error occurred. Please try again.');
                         btn.textContent = originalText;
                         btn.disabled = false;
                     });
@@ -306,12 +389,18 @@ document.addEventListener('DOMContentLoaded', function () {
                         var btn = navItem.querySelector('.tfp-homework-nav-btn');
                         if (btn) {
                             btn.textContent = 'Edit Answer';
-                            btn.classList.remove('tfp-dash-btn--primary');
-                            btn.classList.add('tfp-reded-btn');
+                            btn.classList.remove('tfp-reded-btn');
+                            btn.classList.add('tfp-dash-btn--primary');
                         }
                     }
 
-                    // If all completed, enable finish/submit? Handled by state transitions.
+                    // Keep the footer action in sync with saved progress.
+                    var footerSubmit = document.querySelector('.tfp-homework-submit-btn');
+                    if (footerSubmit) {
+                        var readyToSubmit = totalQuestions > 0 && completedCount === totalQuestions;
+                        footerSubmit.disabled = !readyToSubmit;
+                        footerSubmit.setAttribute('aria-disabled', readyToSubmit ? 'false' : 'true');
+                    }
                 } else {
                     if (indicator) indicator.textContent = 'Error';
                 }

@@ -167,7 +167,23 @@ function tfp_dashboard_render_program_course_detail($course_id)
         <div class="tfp-course-detail__layout">
             <main class="tfp-course-detail__main">
                 <div class="tfp-course-detail__media">
-                    <?php if ($video_url): ?>
+                    <?php
+                    $bunny_embed_url = function_exists('tfp_dashboard_bunny_stream_embed_url')
+                        ? tfp_dashboard_bunny_stream_embed_url($video_url)
+                        : '';
+                    $is_direct_video = function_exists('tfp_dashboard_is_direct_video_file_url')
+                        ? tfp_dashboard_is_direct_video_file_url($video_url)
+                        : false;
+                    ?>
+                    <?php if ($bunny_embed_url): ?>
+                        <iframe
+                            src="<?php echo esc_url($bunny_embed_url); ?>"
+                            title="<?php echo esc_attr(get_the_title($current_week ?: $first_week)); ?>"
+                            loading="lazy"
+                            allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                            allowfullscreen
+                        ></iframe>
+                    <?php elseif ($is_direct_video): ?>
                         <video controls preload="metadata"
                             poster="<?php echo esc_url(get_the_post_thumbnail_url($course_id, 'large')); ?>">
                             <source src="<?php echo esc_url($video_url); ?>">

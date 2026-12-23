@@ -219,6 +219,22 @@ function tfp_checkout_render_order_summary()
 function tfp_checkout_render_cart_step()
 {
     $items = tfp_checkout_get_cart_items();
+
+    if (empty($items)) {
+        ?>
+        <section class="tfp-checkout-panel tfp-checkout-step-shell tfp-checkout-empty-cart-card" data-step="cart" aria-labelledby="tfp-checkout-empty-cart-title">
+            <svg class="tfp-checkout-empty-cart-icon" xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                <path d="M4 6H9L13.2 29.1C13.55 31.05 15.25 32.45 17.2 32.45H36.2C38.05 32.45 39.65 31.2 40.1 29.4L43.2 16.2H11" stroke="#00666E" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="18.2" cy="39.2" r="2.7" stroke="#00666E" stroke-width="2.5"/>
+                <circle cx="35.2" cy="39.2" r="2.7" stroke="#00666E" stroke-width="2.5"/>
+            </svg>
+            <h2 id="tfp-checkout-empty-cart-title"><?php echo esc_html__('Your cart is empty', 'tfp-dashboard'); ?></h2>
+            <p><?php echo esc_html__('You haven’t added any items to your cart yet.', 'tfp-dashboard'); ?></p>
+            <a href="<?php echo esc_url(home_url('/shop/')); ?>" class="tfp-checkout-empty-cart-button tfp-dash-btn tfp-dash-btn--primary"><?php echo esc_html__('Continue Shopping', 'tfp-dashboard'); ?></a>
+        </section>
+        <?php
+        return;
+    }
     ?>
     <div class="tfp-checkout-panel tfp-checkout-step-shell" data-step="cart">
         <h3 class="tfp-checkout-h3"><?php echo esc_html__('Your Cart', 'tfp-dashboard'); ?></h3>
@@ -517,13 +533,13 @@ function tfp_checkout_render_wizard()
     ];
 
     $step_subtitles = [
-        'cart' => __('Confirm the contents of your shopping cart. All sales are final.', 'tfp-dashboard'),
+        'cart' => WC()->cart->is_empty() ? __('Review the items in your shopping cart.', 'tfp-dashboard') : __('Confirm the contents of your shopping cart. All sales are final.', 'tfp-dashboard'),
         'contact' => __('Please provide your contact and shipping information.', 'tfp-dashboard'),
         'delivery' => __('Select your preferred delivery method.', 'tfp-dashboard'),
         'payment' => __('Choose your payment method and complete your order.', 'tfp-dashboard'),
     ];
     ?>
-    <div class="tfp-checkout-page-wrap">
+    <div class="tfp-checkout-page-wrap<?php echo (WC()->cart->is_empty() && $step === 'cart') ? ' has-empty-cart' : ''; ?>">
         <div class="tfp-checkout-step-tabs" aria-label="Checkout progress">
             <?php foreach ($steps as $name => $label) : ?>
                 <?php $is_active = $step === $name; ?>
@@ -546,9 +562,11 @@ function tfp_checkout_render_wizard()
                 <?php tfp_checkout_render_delivery_step(); ?>
                 <?php tfp_checkout_render_payment_step(); ?>
             </div>
-            <div class="tfp-checkout-sidebar-column">
-                <?php tfp_checkout_render_order_summary(); ?>
-            </div>
+            <?php if (!WC()->cart->is_empty()) : ?>
+                <div class="tfp-checkout-sidebar-column">
+                    <?php tfp_checkout_render_order_summary(); ?>
+                </div>
+            <?php endif; ?>
         </div>
     </div>
     <?php

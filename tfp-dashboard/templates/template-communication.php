@@ -12,7 +12,7 @@ if (!wp_style_is('tfp-dashboard-communication', 'enqueued')) {
     wp_enqueue_style('tfp-dashboard-core', TFP_DASH_URL . 'assets/css/dashboard.css', [], TFP_DASH_VERSION);
     wp_enqueue_style('tfp-dashboard-communication', TFP_DASH_URL . 'assets/css/communication.css', ['tfp-dashboard-core'], TFP_DASH_VERSION);
     wp_enqueue_script('tfp-dashboard-core', TFP_DASH_URL . 'assets/js/dashboard.js', [], TFP_DASH_VERSION, true);
-    wp_enqueue_script('tfp-dashboard-communication', TFP_DASH_URL . 'assets/js/communication.js', [], TFP_DASH_VERSION, true);
+    wp_enqueue_script('tfp-dashboard-communication', TFP_DASH_URL . 'assets/js/communication.js', [], filemtime(TFP_DASH_PATH . 'assets/js/communication.js'), true);
 
     wp_localize_script('tfp-dashboard-communication', 'tfpChatSettings', [
         'ajaxUrl'      => admin_url('admin-ajax.php'),

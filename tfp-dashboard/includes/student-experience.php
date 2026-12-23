@@ -43,26 +43,30 @@ add_action('init', function () {
 });
 
 /**
- * Purchase-agreement content.
- *
- * TEMPORARY DUMMY CONTENT: these texts are placeholders for development/testing.
- * Replace them with the client's final legal NDA and Course Agreement content
- * before the production checkout is launched.
+ * Approved purchase-agreement content is configured by an administrator.
+ * Empty content intentionally prevents collecting consent to a draft or placeholder.
  */
+function tfp_course_purchase_agreements_enabled() {
+    $settings = get_option('tfp_purchase_agreements', []);
+    $nda = isset($settings['nda_content']) ? trim((string) $settings['nda_content']) : '';
+    $course = isset($settings['course_agreement_content']) ? trim((string) $settings['course_agreement_content']) : '';
+    return !empty($settings['enabled']) && $nda !== '' && $course !== '';
+}
+
 function tfp_course_purchase_agreement_content($key) {
-    $content = [
-        'nda' => [
-            'title' => __('NDA', 'tfp-dashboard'),
-            'body' => "NON-DISCLOSURE AGREEMENT\n\nThis Non-Disclosure Agreement is a temporary development draft for The Follow Project. The student agrees to keep confidential any non-public information, course materials, business information, participant information, and other confidential information shared through the program.\n\nConfidential information may be used only for participation in the program and may not be copied, published, shared, or disclosed to another person without prior written permission. These obligations do not apply to information that is publicly available through no breach of this agreement or that must be disclosed by law.\n\nBy signing below, the student confirms that they have reviewed and agree to the confidentiality obligations described above.\n\nIMPORTANT: This is placeholder content for development only and must be replaced by the client's final legal NDA."
-        ],
-        'course_agreement' => [
-            'title' => __('Course Agreement', 'tfp-dashboard'),
-            'body' => "COURSE AGREEMENT\n\nThis Course Agreement is a temporary development draft for The Follow Project. By enrolling in the program, the student agrees to follow the program requirements, use course materials for personal educational purposes, respect the program schedule and cohort policies, and comply with reasonable instructions from the program administrator and facilitators.\n\nCourse materials, recordings, worksheets, and other resources are provided for the enrolled student's use and may not be redistributed, resold, or publicly shared unless the program administrator provides written permission. The student is responsible for providing accurate information and following the participation, attendance, payment, and cancellation policies communicated by the program.\n\nBy signing below, the student confirms that they have reviewed and agree to the course terms described above.\n\nIMPORTANT: This is placeholder content for development only and must be replaced by the client's final Course Agreement."
-        ],
+    $titles = [
+        'nda' => __('NDA', 'tfp-dashboard'),
+        'course_agreement' => __('Course Agreement', 'tfp-dashboard'),
     ];
-    return $content[$key] ?? [
-        'title' => __('Agreement', 'tfp-dashboard'),
-        'body' => __('Agreement content is not available yet.', 'tfp-dashboard'),
+    $settings = get_option('tfp_purchase_agreements', []);
+    $content_keys = [
+        'nda' => 'nda_content',
+        'course_agreement' => 'course_agreement_content',
+    ];
+    $content_key = $content_keys[$key] ?? '';
+    return [
+        'title' => $titles[$key] ?? __('Agreement', 'tfp-dashboard'),
+        'body' => ($content_key && isset($settings[$content_key])) ? (string) $settings[$content_key] : '',
     ];
 }
 
@@ -153,6 +157,48 @@ function tfp_skip_request_meta_box($post) {
 function tfp_student_document_meta_box($post) {
     wp_nonce_field('tfp_student_document_save', 'tfp_student_document_nonce');
 
+    // Role-wide assignment UI (used for documents intended for groups, rather than one student).
+    $assignment_roles = [
+        'all' => __('All Users', 'tfp-dashboard'),
+        'subscriber' => __('Disciple', 'tfp-dashboard'),
+        'group_leader' => __('Facilitator', 'tfp-dashboard'),
+        'accountant' => __('Accountant', 'tfp-dashboard'),
+        'editor' => __('Editor', 'tfp-dashboard'),
+        'administrator' => __('Admin', 'tfp-dashboard'),
+    ];
+    $assigned_roles = get_post_meta($post->ID, '_tfp_assigned_roles', true);
+    $assigned_roles = is_array($assigned_roles) ? array_values(array_intersect(array_keys($assignment_roles), $assigned_roles)) : [];
+    ?>
+    <div class="tfp-doc-assignment" data-tfp-assignment>
+        <div class="tfp-doc-assignment__summary">
+            <div><strong><?php esc_html_e('Assigned to', 'tfp-dashboard'); ?></strong><div class="tfp-doc-assignment__chips" data-assignment-chips><?php if ($assigned_roles) : foreach ($assigned_roles as $role) : ?><span><?php echo esc_html($assignment_roles[$role]); ?></span><?php endforeach; else : ?><span class="is-empty"><?php esc_html_e('No role assignments', 'tfp-dashboard'); ?></span><?php endif; ?></div></div>
+            <button type="button" class="button button-secondary" data-open-assignment><?php esc_html_e('Assign', 'tfp-dashboard'); ?></button>
+        </div>
+        <input type="hidden" name="tfp_doc_assigned_roles" value="<?php echo esc_attr(implode(',', $assigned_roles)); ?>" data-assignment-value>
+        <div class="tfp-assignment-modal" data-assignment-modal aria-hidden="true">
+            <div class="tfp-assignment-modal__backdrop" data-close-assignment></div>
+            <section class="tfp-assignment-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="tfp-assignment-title">
+                <header class="tfp-assignment-modal__header">
+                    <div><h2 id="tfp-assignment-title"><?php esc_html_e('Manage Assignment', 'tfp-dashboard'); ?> — <?php echo esc_html(get_the_title($post)); ?></h2><p><?php echo esc_html(get_the_date('Y-m-d', $post)); ?></p></div>
+                    <button type="button" class="tfp-assignment-modal__close" data-close-assignment><?php esc_html_e('Close', 'tfp-dashboard'); ?></button>
+                </header>
+                <div class="tfp-assignment-modal__body">
+                    <div class="tfp-assignment-modal__select">
+                        <h3><?php esc_html_e('Assign to (select one or more)', 'tfp-dashboard'); ?></h3>
+                        <div class="tfp-assignment-modal__option-row"><button type="button" class="tfp-assignment-choice <?php echo in_array('all', $assigned_roles, true) ? 'is-selected' : ''; ?>" data-role="all"><?php esc_html_e('All Users', 'tfp-dashboard'); ?></button><small><?php esc_html_e('Assign to everyone on the platform', 'tfp-dashboard'); ?></small></div>
+                        <div class="tfp-assignment-modal__choices">
+                            <?php foreach (array_slice($assignment_roles, 1, null, true) as $role => $label) : ?><button type="button" class="tfp-assignment-choice <?php echo in_array($role, $assigned_roles, true) ? 'is-selected' : ''; ?>" data-role="<?php echo esc_attr($role); ?>"><?php echo esc_html($label); ?></button><?php endforeach; ?>
+                        </div>
+                        <div class="tfp-assignment-modal__actions"><button type="button" class="tfp-assignment-choice" data-clear-assignment><?php esc_html_e('Clear', 'tfp-dashboard'); ?></button><button type="button" class="tfp-assignment-save" data-save-assignment><span class="dashicons dashicons-saved" aria-hidden="true"></span><?php esc_html_e('Save', 'tfp-dashboard'); ?></button></div>
+                    </div>
+                    <aside class="tfp-assignment-modal__current"><h3><?php esc_html_e('Current assignments', 'tfp-dashboard'); ?></h3><div class="tfp-assignment-current-chips" data-current-chips></div><p><?php esc_html_e('Tip: use “All Users” for platform-wide documents (e.g., NDA).', 'tfp-dashboard'); ?></p></aside>
+                </div>
+                <p class="tfp-assignment-modal__notice" data-assignment-notice><?php esc_html_e('Save the document to apply these changes.', 'tfp-dashboard'); ?></p>
+            </section>
+        </div>
+    </div>
+    <?php
+
     $user_id = (int) get_post_meta($post->ID, '_user_id', true);
     $type = (string) get_post_meta($post->ID, '_type', true) ?: 'Agreement';
     $date = (string) get_post_meta($post->ID, '_date_issued', true);
@@ -160,9 +206,6 @@ function tfp_student_document_meta_box($post) {
     $url = (string) get_post_meta($post->ID, '_document_url', true);
     $purchase_agreement_key = (string) get_post_meta($post->ID, '_tfp_purchase_agreement_key', true);
     $agreement_content = (string) get_post_meta($post->ID, '_tfp_agreement_content', true);
-    if ($purchase_agreement_key && !$agreement_content) {
-        $agreement_content = tfp_course_purchase_agreement_content($purchase_agreement_key)['body'];
-    }
     $is_purchase_agreement = !empty($purchase_agreement_key);
 
     $students = get_users([
@@ -210,7 +253,7 @@ function tfp_student_document_meta_box($post) {
     echo '</select></label></p>';
     if ($is_purchase_agreement) {
         echo '<p><label><strong>' . esc_html__('Agreement Content', 'tfp-dashboard') . '</strong><br><textarea name="tfp_doc_content" class="widefat" rows="16">' . esc_textarea($agreement_content) . '</textarea></label></p>';
-        echo '<p class="description">' . esc_html__('Replace the temporary development draft with the final NDA / Course Agreement content supplied by the client. This content is shown during checkout and included in the student download.', 'tfp-dashboard') . '</p>';
+        echo '<p class="description">' . esc_html__('Enter the approved final legal agreement text. Checkout will remain unavailable for this agreement until approved content is saved.', 'tfp-dashboard') . '</p>';
     } else {
         echo '<p><label><strong>Document URL</strong><br><input type="url" name="tfp_doc_url" value="' . esc_attr($url) . '" class="widefat" placeholder="https://..."></label></p>';
         echo '<p>' . esc_html__('Assign this document to a student. The URL may point to a PDF or secure document viewer.', 'tfp-dashboard') . '</p>';
@@ -233,8 +276,21 @@ add_action('save_post_tfp_skip_request', function ($post_id) {
     update_post_meta($post_id, '_status', array_key_exists($status, tfp_skip_request_statuses()) ? $status : 'pending');
 });
 
+add_action('admin_enqueue_scripts', function ($hook) {
+    if (!in_array($hook, ['post.php', 'post-new.php'], true)) return;
+    $screen = function_exists('get_current_screen') ? get_current_screen() : null;
+    if (!$screen || $screen->post_type !== 'tfp_student_document') return;
+    wp_enqueue_style('tfp-admin-document-assignment', TFP_DASH_URL . 'assets/css/admin-document-assignment.css', [], TFP_DASH_VERSION);
+    wp_enqueue_script('tfp-admin-document-assignment', TFP_DASH_URL . 'assets/js/admin-document-assignment.js', [], TFP_DASH_VERSION, true);
+});
+
 add_action('save_post_tfp_student_document', function ($post_id) {
     if (!isset($_POST['tfp_student_document_nonce']) || !wp_verify_nonce($_POST['tfp_student_document_nonce'], 'tfp_student_document_save') || (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE) || !current_user_can('edit_post', $post_id)) return;
+
+    $allowed_assignment_roles = ['all', 'subscriber', 'group_leader', 'facilitator', 'accountant', 'editor', 'administrator'];
+    $submitted_roles = isset($_POST['tfp_doc_assigned_roles']) ? explode(',', sanitize_text_field(wp_unslash($_POST['tfp_doc_assigned_roles']))) : [];
+    $submitted_roles = array_values(array_intersect($allowed_assignment_roles, array_map('sanitize_key', $submitted_roles)));
+    update_post_meta($post_id, '_tfp_assigned_roles', $submitted_roles);
 
     $purchase_agreement_key = (string) get_post_meta($post_id, '_tfp_purchase_agreement_key', true);
     $is_purchase_agreement = !empty($purchase_agreement_key);
@@ -311,12 +367,20 @@ function tfp_calendar_off_days($from, $to) {
         'post_type' => 'tfp_off_day',
         'post_status' => 'publish',
         'posts_per_page' => -1,
-        'meta_query' => [[
-            'key' => '_date',
-            'value' => [$from, $to],
-            'compare' => 'BETWEEN',
-            'type' => 'DATE',
-        ]],
+        'meta_query' => [
+            'relation' => 'AND',
+            [
+                'key' => '_date',
+                'value' => [$from, $to],
+                'compare' => 'BETWEEN',
+                'type' => 'DATE',
+            ],
+            [
+                'relation' => 'OR',
+                ['key' => '_cohort_id', 'compare' => 'NOT EXISTS'],
+                ['key' => '_cohort_id', 'value' => '0'],
+            ],
+        ],
         'orderby' => 'meta_value',
         'order' => 'ASC',
         'meta_key' => '_date',
@@ -773,3 +837,122 @@ add_action('wp_ajax_tfp_sign_document', function () {
     update_post_meta($id,'_signed_ip',sanitize_text_field($_SERVER['REMOTE_ADDR'] ?? ''));
     wp_send_json_success(['message'=>__('Document signed successfully.','tfp-dashboard'),'status'=>'signed']);
 });
+
+/* -------------------------------------------------------------------------
+ * Admin settings — Required purchase agreements
+ * ------------------------------------------------------------------------- */
+
+add_action('admin_menu', function () {
+    add_options_page(
+        __('TFP Purchase Agreements', 'tfp-dashboard'),
+        __('TFP Purchase Agreements', 'tfp-dashboard'),
+        'manage_options',
+        'tfp-purchase-agreements',
+        'tfp_purchase_agreements_render_admin_page'
+    );
+});
+
+add_action('admin_init', function () {
+    register_setting('tfp_purchase_agreements_group', 'tfp_purchase_agreements', 'tfp_purchase_agreements_sanitize_settings');
+});
+
+function tfp_purchase_agreements_sanitize_settings($input) {
+    $input = is_array($input) ? $input : [];
+    $nda = sanitize_textarea_field(wp_unslash($input['nda_content'] ?? ''));
+    $course = sanitize_textarea_field(wp_unslash($input['course_agreement_content'] ?? ''));
+    $enabled = !empty($input['enabled']);
+
+    if ($enabled && (trim($nda) === '' || trim($course) === '')) {
+        add_settings_error(
+            'tfp_purchase_agreements',
+            'tfp_purchase_agreements_missing_content',
+            __('Agreements were kept disabled. Add both the NDA and Course Agreement content before enabling signatures.', 'tfp-dashboard'),
+            'error'
+        );
+        $enabled = false;
+    }
+
+    $settings = [
+        'enabled' => $enabled ? 1 : 0,
+        'nda_content' => $nda,
+        'course_agreement_content' => $course,
+    ];
+
+    // Populate empty, unsigned purchase-agreement records with approved text.
+    // Existing signed records remain unchanged as their signed snapshots.
+    if ($enabled) {
+        $content_by_key = ['nda' => $nda, 'course_agreement' => $course];
+        foreach ($content_by_key as $agreement_key => $approved_content) {
+            $documents = get_posts([
+                'post_type' => 'tfp_student_document',
+                'post_status' => 'publish',
+                'posts_per_page' => -1,
+                'fields' => 'ids',
+                'meta_query' => [
+                    ['key' => '_tfp_purchase_agreement_key', 'value' => $agreement_key],
+                ],
+            ]);
+            foreach ($documents as $document_id) {
+                $status = (string) get_post_meta($document_id, '_status', true);
+                $existing_content = (string) get_post_meta($document_id, '_tfp_agreement_content', true);
+                if ($status !== 'signed' && trim($existing_content) === '') {
+                    update_post_meta($document_id, '_tfp_agreement_content', $approved_content);
+                }
+            }
+        }
+    }
+
+    return $settings;
+}
+
+function tfp_purchase_agreements_render_admin_page() {
+    if (!current_user_can('manage_options')) {
+        wp_die(esc_html__('You do not have permission to manage purchase agreements.', 'tfp-dashboard'));
+    }
+    $settings = get_option('tfp_purchase_agreements', []);
+    $enabled = function_exists('tfp_course_purchase_agreements_enabled') && tfp_course_purchase_agreements_enabled();
+    ?>
+    <div class="wrap">
+        <h1><?php esc_html_e('The Follow Project — Purchase Agreements', 'tfp-dashboard'); ?></h1>
+        <p><?php esc_html_e('Manage the NDA and Course Agreement shown during student program checkout.', 'tfp-dashboard'); ?></p>
+
+        <?php if ($enabled) : ?>
+            <div class="notice notice-success inline"><p><strong><?php esc_html_e('Agreements are enabled.', 'tfp-dashboard'); ?></strong> <?php esc_html_e('Students must sign both agreements before continuing.', 'tfp-dashboard'); ?></p></div>
+        <?php else : ?>
+            <div class="notice notice-warning inline"><p><strong><?php esc_html_e('Agreements are disabled.', 'tfp-dashboard'); ?></strong> <?php esc_html_e('Checkout skips both agreement signatures. Use this for internal pre-Beta testing only; enable and verify both agreements before opening the Beta program to students.', 'tfp-dashboard'); ?></p></div>
+        <?php endif; ?>
+
+        <?php settings_errors('tfp_purchase_agreements'); ?>
+        <form method="post" action="options.php">
+            <?php settings_fields('tfp_purchase_agreements_group'); ?>
+            <table class="form-table" role="presentation">
+                <tr>
+                    <th scope="row"><?php esc_html_e('Require Agreements', 'tfp-dashboard'); ?></th>
+                    <td>
+                        <label>
+                            <input type="checkbox" name="tfp_purchase_agreements[enabled]" value="1" <?php checked($enabled); ?>>
+                            <?php esc_html_e('Enable NDA and Course Agreement signing during checkout', 'tfp-dashboard'); ?>
+                        </label>
+                        <p class="description"><?php esc_html_e('Leave unchecked to skip the agreement step during internal testing. Both agreement texts are required before this can be enabled.', 'tfp-dashboard'); ?></p>
+                    </td>
+                </tr>
+                <tr>
+                    <th scope="row"><label for="tfp-purchase-nda"><?php esc_html_e('NDA Content', 'tfp-dashboard'); ?></label></th>
+                    <td>
+                        <textarea id="tfp-purchase-nda" name="tfp_purchase_agreements[nda_content]" rows="14" class="large-text"><?php echo esc_textarea($settings['nda_content'] ?? ''); ?></textarea>
+                        <p class="description"><?php esc_html_e('Paste the client-approved NDA text here.', 'tfp-dashboard'); ?></p>
+                    </td>
+                </tr>
+                <tr>
+                    <th scope="row"><label for="tfp-purchase-course-agreement"><?php esc_html_e('Course Agreement Content', 'tfp-dashboard'); ?></label></th>
+                    <td>
+                        <textarea id="tfp-purchase-course-agreement" name="tfp_purchase_agreements[course_agreement_content]" rows="18" class="large-text"><?php echo esc_textarea($settings['course_agreement_content'] ?? ''); ?></textarea>
+                        <p class="description"><?php esc_html_e('Paste the client-approved Course Agreement text here.', 'tfp-dashboard'); ?></p>
+                    </td>
+                </tr>
+            </table>
+            <?php submit_button(__('Save Agreement Settings', 'tfp-dashboard')); ?>
+        </form>
+    </div>
+    <?php
+}

@@ -1,0 +1,287 @@
+
+/* TFP Admin Verification: reuse the shared Dashboard tokens and controls. */
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view {
+    color: var(--tfp-dash-text);
+    font-family: var(--tfp-dash-font);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approvals-content {
+    padding: var(--tfp-space-6) var(--tfp-layout-page-gutter) var(--tfp-layout-content-bottom);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approvals-header {
+    align-items: center;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approvals-filters {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--tfp-space-2);
+    margin: 0 0 var(--tfp-space-5);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approvals-filters select,
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approval-form select,
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approval-form input[type="number"] {
+    min-width: 190px;
+    min-height: 42px;
+    padding: 8px 12px;
+    border: 1px solid var(--tfp-dash-border);
+    border-radius: 8px;
+    background: var(--tfp-dash-bg);
+    color: var(--tfp-dash-text);
+    font-family: var(--tfp-dash-font);
+    font-size: 14px;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approvals-filters select:focus,
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approval-form select:focus,
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approval-form input[type="number"]:focus {
+    border-color: var(--tfp-dash-teal);
+    outline: 2px solid var(--tfp-dash-status-success-bg);
+    outline-offset: 1px;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-filter-submit,
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approval-primary,
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approvals-secondary {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 8px 16px;
+    border: 1px solid var(--tfp-dash-teal);
+    border-radius: 8px;
+    background: var(--tfp-dash-teal);
+    color: #FFFFFF;
+    font-family: var(--tfp-dash-font);
+    font-size: 13px;
+    font-weight: 650;
+    line-height: 1.25;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-filter-submit:hover,
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approval-primary:hover,
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approvals-secondary:hover {
+    border-color: var(--tfp-dash-teal-dark);
+    background: var(--tfp-dash-teal-dark);
+    color: #FFFFFF;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approvals-secondary {
+    background: var(--tfp-dash-bg);
+    color: var(--tfp-dash-teal);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approvals-table-panel {
+    overflow: hidden;
+    border: 1px solid var(--tfp-dash-border);
+    border-radius: var(--tfp-dash-radius);
+    background: var(--tfp-dash-bg);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approvals-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approvals-table th {
+    padding: 14px 16px;
+    background: var(--tfp-dash-bg-soft);
+    color: var(--tfp-dash-text);
+    font-family: var(--tfp-dash-font);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approvals-table td {
+    padding: 14px 16px;
+    border-top: 1px solid var(--tfp-dash-border);
+    color: var(--tfp-dash-text);
+    font-family: var(--tfp-dash-font);
+    font-size: 13px;
+    vertical-align: middle;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approvals-table td:first-child strong,
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approvals-table td:first-child small {
+    display: block;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approvals-table td:first-child small {
+    margin-top: 3px;
+    color: var(--tfp-dash-muted);
+    font-size: 12px;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approval-status {
+    display: inline-flex;
+    min-height: 26px;
+    align-items: center;
+    padding: 3px 10px;
+    border: 1px solid var(--tfp-dash-border);
+    border-radius: 99px;
+    background: var(--tfp-dash-bg-soft);
+    color: var(--tfp-dash-text);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approval-status.is-pending {
+    border-color: var(--tfp-dash-status-warning);
+    background: var(--tfp-dash-status-warning-bg);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approval-status.is-approved {
+    border-color: var(--tfp-dash-teal);
+    background: var(--tfp-dash-status-success-bg);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approval-status.is-rejected {
+    border-color: var(--tfp-dash-status-danger);
+    background: var(--tfp-dash-status-danger-bg);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approval-detail-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(320px, .8fr);
+    align-items: start;
+    gap: var(--tfp-layout-card-gap);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approval-detail-grid > .tfp-admin-panel {
+    min-width: 0;
+    padding: var(--tfp-space-5);
+    border: 1px solid var(--tfp-dash-border);
+    border-radius: var(--tfp-dash-radius);
+    background: var(--tfp-dash-bg);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approval-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 22px;
+    padding-top: 4px;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approval-field {
+    min-width: 0;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approval-field small,
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approval-coupon small {
+    display: block;
+    margin-bottom: 5px;
+    color: var(--tfp-dash-muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .03em;
+    text-transform: uppercase;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approval-field div {
+    color: var(--tfp-dash-text);
+    font-size: 14px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approval-form {
+    display: grid;
+    gap: 20px;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approval-form-field {
+    display: grid;
+    gap: 8px;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approval-form-field > label {
+    color: var(--tfp-dash-text);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approval-discount {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approval-discount input {
+    width: 120px;
+    min-width: 120px;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approval-help {
+    margin: 0;
+    color: var(--tfp-dash-muted);
+    font-family: var(--tfp-dash-font-alt);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approval-help.is-locked {
+    color: var(--tfp-dash-status-warning);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approval-coupon {
+    padding: 13px 14px;
+    border: 1px solid var(--tfp-dash-border);
+    border-radius: 8px;
+    background: var(--tfp-dash-bg-soft);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approval-coupon strong {
+    color: var(--tfp-dash-text);
+    font-size: 14px;
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approval-actions {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 4px;
+    border-top: 1px solid var(--tfp-dash-border);
+}
+
+body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approval-notice {
+    margin-bottom: var(--tfp-space-4);
+    padding: 12px 15px;
+    border: 1px solid var(--tfp-dash-teal);
+    border-radius: 8px;
+    background: var(--tfp-dash-status-success-bg);
+    color: var(--tfp-dash-text);
+    font-size: 13px;
+}
+
+@media (max-width: 960px) {
+    body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approval-detail-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 640px) {
+    body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approvals-content {
+        padding-right: var(--tfp-space-3);
+        padding-left: var(--tfp-space-3);
+    }
+
+    body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approval-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approvals-filters,
+    body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approvals-filters select,
+    body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approvals-filters .tfp-admin-filter-submit {
+        width: 100%;
+    }
+
+    body.tfp-admin-dashboard-view.tfp-admin-approvals-view .tfp-admin-approvals-table {
+        min-width: 760px;
+    }
+}

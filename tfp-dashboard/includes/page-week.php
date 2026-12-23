@@ -23,10 +23,11 @@ function tfp_dashboard_render_week_content()
         ? tfp_ld_get_week($lesson_id)
         : null;
 
-    // No week specified, or it doesn't belong to the user's enrolled
-    // course — fall back to their current week rather than showing an
-    // empty/broken page.
-    if (!$week) {
+    // Only use the current-week fallback when no lesson was requested.
+    // If a specific lesson ID was requested but cannot be opened, do not
+    // silently send the student to a different week (which makes task links
+    // appear to open the wrong lesson).
+    if (!$week && !$lesson_id) {
         $course_id = tfp_ld_get_program_course_id($user_id);
         $week = $course_id ? tfp_ld_get_current_week($user_id, $course_id) : null;
     }
@@ -143,20 +144,43 @@ function tfp_dashboard_render_week_content()
 
 function tfp_dashboard_render_week_video_tab($week, $progress)
 {
-    $video_url = get_post_meta($week->ID, 'tfp_week_video_url', true);
+    $video_url = (string) get_post_meta($week->ID, 'tfp_week_video_url', true);
+    $bunny_embed_url = function_exists('tfp_dashboard_bunny_stream_embed_url')
+        ? tfp_dashboard_bunny_stream_embed_url($video_url)
+        : '';
+    $is_direct_video = function_exists('tfp_dashboard_is_direct_video_file_url')
+        ? tfp_dashboard_is_direct_video_file_url($video_url)
+        : false;
     $is_complete = !empty($progress['video']);
     ?>
     <div class="tfp-week__video-wrap">
-        <?php if ($video_url) : ?>
+        <?php if ($bunny_embed_url) : ?>
+            <iframe
+                class="tfp-week__video-frame"
+                src="<?php echo esc_url($bunny_embed_url); ?>"
+                title="<?php echo esc_attr(get_the_title($week)); ?>"
+                loading="lazy"
+                allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                allowfullscreen
+                data-tfp-week-bunny-video
+                data-lesson-id="<?php echo esc_attr($week->ID); ?>"
+                <?php echo $is_complete ? 'data-already-complete="1"' : ''; ?>
+            ></iframe>
+        <?php elseif ($is_direct_video) : ?>
             <video
                 class="tfp-week__video"
                 controls
+                preload="metadata"
                 data-tfp-week-video
                 data-lesson-id="<?php echo esc_attr($week->ID); ?>"
                 <?php echo $is_complete ? 'data-already-complete="1"' : ''; ?>
             >
                 <source src="<?php echo esc_url($video_url); ?>">
             </video>
+        <?php elseif ($video_url !== '') : ?>
+            <div class="tfp-week__video-missing">
+                <p><?php esc_html_e('This video URL is not a Bunny Stream embed URL. Please paste the Bunny Stream Embed URL from the Bunny dashboard.', 'tfp-dashboard'); ?></p>
+            </div>
         <?php else : ?>
             <div class="tfp-week__video-missing">
                 <p><?php esc_html_e('No video has been added for this week yet.', 'tfp-dashboard'); ?></p>
@@ -165,9 +189,7 @@ function tfp_dashboard_render_week_video_tab($week, $progress)
     </div>
 
     <div class="tfp-week__video-footer">
-        <a href="?lesson_id=<?php echo esc_attr($week->ID); ?>&tab=reading" class="tfp-dash-btn tfp-dash-btn--primary tfp-week__video-next-btn<?php echo $is_complete ? '' : ' is-disabled'; ?>" aria-disabled="<?php echo $is_complete ? 'false' : 'true'; ?>"<?php echo $is_complete ? '' : ' tabindex="-1"'; ?>><?php esc_html_e('Continue to Reading', 'tfp-dashboard'); ?> <svg xmlns="http://www.w3.org/2000/svg" width="12" height="10" viewBox="0 0 12 10" fill="none">
-            <path d="M1 5H11M7 9L11 5L7 1" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg></a>
+        <a href="?lesson_id=<?php echo esc_attr($week->ID); ?>&tab=reading" class="tfp-dash-btn tfp-dash-btn--primary tfp-week__video-next-btn<?php echo $is_complete ? '' : ' is-disabled'; ?>" aria-disabled="<?php echo $is_complete ? 'false' : 'true'; ?>"<?php echo $is_complete ? '' : ' tabindex="-1"'; ?>><?php esc_html_e('Continue to Reading', 'tfp-dashboard'); ?> <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M4.5 2.5L8.5 6L4.5 9.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
     </div>
     <?php
 }
@@ -298,13 +320,11 @@ function tfp_dashboard_render_week_reading_tab($week, $progress)
     <div class="tfp-week__homework-global-footer">
         <div class="tfp-week__homework-footer-left">
             <!-- Back to video is now inside the sidebar, keep it there as per design, or should we move it here? -->
-              <button class="tfp-dash-btn tfp-dash-btn--primary tfp-reading-back-video" onclick="window.location.search = '?lesson_id=<?php echo $week->ID; ?>&tab=video'"><svg xmlns="http://www.w3.org/2000/svg" width="5" height="8" viewBox="0 0 5 8" fill="none">
-                <path d="M4.93994 0.94L1.88661 4L4.93994 7.06L3.99994 8L-5.88141e-05 4L3.99994 -4.10887e-08L4.93994 0.94Z" fill="currentColor"/>
-                </svg> <?php esc_html_e('Back to Video', 'tfp-dashboard'); ?></button>
+              <button class="tfp-dash-btn tfp-dash-btn--primary tfp-reading-back-video" onclick="window.location.search = '?lesson_id=<?php echo $week->ID; ?>&tab=video'"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M7.5 2.5L3.5 6L7.5 9.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> <?php esc_html_e('Back to Video', 'tfp-dashboard'); ?></button>
         </div>
         
         <div class="tfp-week__homework-footer-right">
-            <a href="?lesson_id=<?php echo $week->ID; ?>&tab=homework" class="tfp-dash-btn tfp-dash-btn--primary tfp-reading-go-homework<?php echo $all_completed ? '' : ' is-disabled'; ?>" aria-disabled="<?php echo $all_completed ? 'false' : 'true'; ?>"<?php echo $all_completed ? '' : ' tabindex="-1"'; ?>><?php esc_html_e('Continue to Homework', 'tfp-dashboard'); ?> <svg xmlns="http://www.w3.org/2000/svg" width="12" height="10" viewBox="0 0 12 10" fill="none" style="margin-left:8px;"><path d="M1 5H11M7 9L11 5L7 1" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+            <a href="?lesson_id=<?php echo $week->ID; ?>&tab=homework" class="tfp-dash-btn tfp-dash-btn--primary tfp-reading-go-homework<?php echo $all_completed ? '' : ' is-disabled'; ?>" aria-disabled="<?php echo $all_completed ? 'false' : 'true'; ?>"<?php echo $all_completed ? '' : ' tabindex="-1"'; ?>><?php esc_html_e('Continue to Homework', 'tfp-dashboard'); ?> <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true" style="margin-left:8px; vertical-align:middle;"><path d="M4.5 2.5L8.5 6L4.5 9.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
         </div>
     </div>
     <?php
@@ -326,6 +346,8 @@ function tfp_dashboard_render_week_homework_tab($week, $user_id)
     $completed = $homework_progress['completed'];
     $homework_complete = $total > 0 && $completed === $total;
     $is_submitted = !empty($progress['homework']) && $homework_complete;
+    // Administrators can reopen submitted homework for QA/testing.
+    $is_admin_preview = current_user_can('manage_options');
     $can_continue_to_quiz = !empty($progress['homework']) && $homework_complete;
 
     $reading_url = "?lesson_id={$week->ID}&tab=reading";
@@ -340,7 +362,7 @@ function tfp_dashboard_render_week_homework_tab($week, $user_id)
         $initial_state = 'state-2'; // In progress
     }
     ?>
-    <div class="tfp-week__homework" data-lesson-id="<?php echo esc_attr($week->ID); ?>" data-state="<?php echo esc_attr($initial_state); ?>" data-submitted="<?php echo $is_submitted ? '1' : '0'; ?>" data-completed="<?php echo esc_attr($completed); ?>" data-total="<?php echo esc_attr($total); ?>">
+    <div class="tfp-week__homework" data-lesson-id="<?php echo esc_attr($week->ID); ?>" data-state="<?php echo esc_attr($initial_state); ?>" data-submitted="<?php echo ($is_submitted && !$is_admin_preview) ? '1' : '0'; ?>" data-completed="<?php echo esc_attr($completed); ?>" data-total="<?php echo esc_attr($total); ?>">
         <div class="tfp-week__homework-sidebar">
             <h4 class="tfp-week__homework-progress-title">
                 <?php printf(esc_html__('Homework Progress — %d of %d Completed', 'tfp-dashboard'), $completed, $total); ?>
@@ -357,7 +379,7 @@ function tfp_dashboard_render_week_homework_tab($week, $user_id)
                         <div class="tfp-week__homework-list-item-title"><?php echo esc_html(wp_trim_words($q['prompt'], 5, '...')); ?></div>
                         <div class="tfp-week__homework-list-item-status">Status: <span><?php echo esc_html($status_text); ?></span></div>
                     </div>
-                    <button class="tfp-dash-btn tfp-dash-btn--sm <?php echo $is_answered ? 'tfp-reded-btn' : 'tfp-dash-btn--primary'; ?> tfp-homework-nav-btn">
+                    <button class="tfp-dash-btn tfp-dash-btn--sm tfp-dash-btn--primary tfp-homework-nav-btn">
                         <?php echo esc_html($btn_text); ?>
                     </button>
                 </div>
@@ -445,14 +467,15 @@ function tfp_dashboard_render_week_homework_tab($week, $user_id)
                     <p><?php esc_html_e("You've answered all the questions for this section. Review your responses if needed, then submit your homework for review to unlock the next step.", 'tfp-dashboard'); ?></p>
                 </div>
                 <div class="tfp-week__homework-actions" style="margin-top: 24px; display: flex; gap: 16px; flex-wrap:wrap;">
-                    <button class="tfp-dash-btn tfp-dash-btn--primary tfp-homework-review-btn"><?php esc_html_e('Review Answers', 'tfp-dashboard'); ?></button>
-                    <button class="tfp-dash-btn tfp-reded-btn tfp-homework-submit-btn"><?php esc_html_e('Submit Homework for Review', 'tfp-dashboard'); ?></button>
+                    <button class="tfp-dash-btn tfp-dash-btn--primary tfp-homework-review-btn"><?php esc_html_e('View Answers', 'tfp-dashboard'); ?></button>
+                    
                 </div>
             </div>
 
             <!-- STATE 4: Review (Read-only after submission) -->
             <div class="tfp-week__homework-panel tfp-week__homework-state-review" <?php echo ($initial_state === 'state-review') ? 'style="display:block;"' : 'style="display:none;"'; ?>>
-                <h3 class="tfp-week__homework-title"><?php esc_html_e('Review Answers:', 'tfp-dashboard'); ?></h3>
+                <h3 class="tfp-week__homework-title"><?php esc_html_e('Submitted Answer', 'tfp-dashboard'); ?></h3>
+                <p id="tfp-submission-note" class="tfp-week__homework-submission-note" style="margin:12px 0 20px;padding:12px 16px;background:#f4f8f8;border-left:4px solid #00666e;border-radius:4px;color:#263b3d;font-size:14px;"><strong>Note:</strong> <?php esc_html_e('Your answers have been submitted, you can no longer edit these answers.', 'tfp-dashboard'); ?></p>
                 <div class="tfp-week__homework-review-list">
                     <?php foreach ($questions as $index => $q) : 
                         $ans = isset($answers[$q['id']]) ? $answers[$q['id']] : [];
@@ -490,11 +513,11 @@ function tfp_dashboard_render_week_homework_tab($week, $user_id)
     <!-- GLOBAL FOOTER -->
     <div class="tfp-week__homework-global-footer">
         <div class="tfp-week__homework-footer-left">
-            <a href="<?php echo esc_url($reading_url); ?>" class="tfp-dash-btn tfp-dash-btn--primary tfp-week__homework-back"><svg xmlns="http://www.w3.org/2000/svg" width="5" height="8" viewBox="0 0 5 8" fill="none" style="margin-right:8px;"><path d="M4.93994 0.94L1.88661 4L4.93994 7.06L3.99994 8L-5.88141e-05 4L3.99994 -4.10887e-08L4.93994 0.94Z" fill="currentColor"/></svg> <?php esc_html_e('Back to Reading', 'tfp-dashboard'); ?></a>
+            <a href="<?php echo esc_url($reading_url); ?>" class="tfp-dash-btn tfp-dash-btn--primary tfp-week__homework-back"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="10" viewBox="0 0 12 10" fill="none" style="margin-right:8px;"><path d="M6.5 1.5L2 6L6.5 10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> <?php esc_html_e('Back to Reading', 'tfp-dashboard'); ?></a>
         </div>
         
         <div class="tfp-week__homework-footer-right">
-            <a href="<?php echo esc_url(add_query_arg(['lesson_id' => $week->ID, 'tab' => 'quiz'])); ?>" class="tfp-dash-btn tfp-dash-btn--primary tfp-homework-next-step-btn<?php echo $can_continue_to_quiz ? '' : ' is-disabled'; ?>" aria-disabled="<?php echo $can_continue_to_quiz ? 'false' : 'true'; ?>"<?php echo $can_continue_to_quiz ? '' : ' tabindex="-1"'; ?>><?php esc_html_e('Continue to Quiz', 'tfp-dashboard'); ?> <svg xmlns="http://www.w3.org/2000/svg" width="12" height="10" viewBox="0 0 12 10" fill="none" style="margin-left:8px;"><path d="M1 5H11M7 9L11 5L7 1" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+            <?php if ($can_continue_to_quiz) : ?><a href="<?php echo esc_url(add_query_arg(['lesson_id' => $week->ID, 'tab' => 'quiz'])); ?>" class="tfp-dash-btn tfp-dash-btn--primary tfp-homework-next-step-btn"><?php esc_html_e('Move to Quiz', 'tfp-dashboard'); ?> <svg xmlns="http://www.w3.org/2000/svg" width="12" height="10" viewBox="0 0 12 10" fill="none" style="margin-left:8px;"><path d="M1.5 1.5L6 6L1.5 10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a><?php else : ?><button type="button" class="tfp-dash-btn tfp-dash-btn--primary tfp-homework-submit-btn" data-quiz-url="<?php echo esc_url(add_query_arg(['lesson_id' => $week->ID, 'tab' => 'quiz'])); ?>" <?php disabled(!$homework_complete); ?> aria-disabled="<?php echo $homework_complete ? 'false' : 'true'; ?>"><?php esc_html_e('Submit Homework', 'tfp-dashboard'); ?></button><?php endif; ?>
         </div>
     </div>
     <?php

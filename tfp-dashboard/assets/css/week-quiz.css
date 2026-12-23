@@ -346,3 +346,276 @@
 .tfp-quiz-review-nav {
     margin-top: 8px;
 }
+
+/* Review Answers - align the live review state with the Figma reference.
+   Keep the existing TFP type, teal/maroon palette and gold button treatment. */
+.tfp-quiz-state-review {
+    max-width: 592px;
+    margin: 0 auto;
+    padding-top: 26px;
+}
+
+.tfp-quiz-state-review > .tfp-quiz-title {
+    max-width: 592px;
+    margin: 0 0 28px;
+    font-family: var(--tfp-dash-font) !important;
+    font-size: 30px !important;
+    font-weight: 700 !important;
+    line-height: 1.2 !important;
+    text-align: left !important;
+    color: var(--tfp-dash-text, #151411);
+}
+
+.tfp-quiz-state-review .tfp-quiz-review-list {
+    position: relative;
+    width: min(calc(100% - 48px), 512px);
+    max-width: 512px;
+    margin: 0 0 0 48px;
+    box-sizing: border-box;
+    padding: 42px 48px 26px;
+    border: 1px solid var(--tfp-dash-border, #C4C4C4);
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: none;
+}
+
+/* Numbered review rail shown in the supplied Figma screen. */
+.tfp-quiz-state-review .tfp-quiz-review-list::before {
+    content: "1\\A2\\A3\\A4\\A5";
+    white-space: pre;
+    position: absolute;
+    left: -36px;
+    top: 0;
+    display: block;
+    color: var(--tfp-dash-muted, #777777);
+    font-family: var(--tfp-dash-font);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 25px;
+    letter-spacing: 0;
+    text-align: left;
+}
+
+.tfp-quiz-state-review .tfp-quiz-review-list::after {
+    content: "";
+    position: absolute;
+    left: -48px;
+    top: -10px;
+    bottom: -10px;
+    width: 3px;
+    border-radius: 2px;
+    background: var(--tfp-dash-maroon, #570506);
+}
+
+.tfp-quiz-state-review .tfp-quiz-review-item .tfp-quiz-review-q {
+    margin: 0 0 34px;
+    font-family: var(--tfp-dash-font) !important;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.4;
+    color: var(--tfp-dash-text, #151411);
+}
+
+.tfp-quiz-state-review .tfp-quiz-review-your,
+.tfp-quiz-state-review .tfp-quiz-review-correct {
+    font-family: var(--tfp-dash-font-mono) !important;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.55;
+    margin: 0 0 26px;
+}
+
+.tfp-quiz-state-review .tfp-quiz-review-explanation {
+    margin: 0 0 50px;
+    font-family: var(--tfp-dash-font-mono);
+    font-size: 20px;
+    line-height: 160%;
+    color: var(--tfp-dash-text, #151411);
+}
+
+.tfp-quiz-state-review .tfp-quiz-review-explanation h5 {
+    margin: 0 0 4px;
+    font-family: var(--tfp-dash-font);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.tfp-quiz-state-review .tfp-quiz-review-explanation p {
+    margin: 0;
+}
+
+.tfp-quiz-state-review .tfp-quiz-review-nav {
+    border-top: 1px solid rgba(0, 0, 0, 0.08);
+    padding-top: 22px;
+    margin-top: 0;
+}
+
+.tfp-quiz-state-review .tfp-quiz-review-nav .tfp-dash-btn {
+    min-height: 36px;
+    padding: 9px 22px !important;
+    font-size: 12px !important;
+    line-height: 1.2;
+    border-radius: 0 !important;
+}
+
+@media (max-width: 767px) {
+    .tfp-quiz-state-review {
+        width: 100%;
+        padding: 18px 0 0;
+    }
+
+    .tfp-quiz-state-review > .tfp-quiz-title {
+        font-size: 26px !important;
+        margin-bottom: 22px;
+    }
+
+    .tfp-quiz-state-review .tfp-quiz-review-list {
+        width: calc(100% - 34px);
+        margin-left: 34px;
+        padding: 28px 22px 22px;
+    }
+
+    .tfp-quiz-state-review .tfp-quiz-review-list::before {
+        left: -25px;
+        line-height: 24px;
+        font-size: 10px;
+    }
+
+    .tfp-quiz-state-review .tfp-quiz-review-list::after {
+        left: -34px;
+    }
+
+    .tfp-quiz-state-review .tfp-quiz-review-item .tfp-quiz-review-q {
+        font-size: 14px;
+        margin-bottom: 24px;
+    }
+}
+
+
+/* Quiz answer review mirrors the Meeting > Homework review layout. */
+.tfp-quiz-state-review {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+.tfp-quiz-review-layout {
+    width: 100%;
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 28px;
+}
+.tfp-quiz-review-main {
+    width: 100%;
+    max-width: 700px;
+    min-width: 0;
+}
+.tfp-quiz-review-main .tfp-week__meeting-review-question {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 130%;
+    color: var(--tfp-dash-text, #151411);
+    margin: 0 0 34px;
+}
+.tfp-quiz-review-rail .tfp-quiz-review-rail-btn { width: 100%; }
+.tfp-quiz-review-item[hidden] { display: none !important; }
+@media (max-width: 700px) {
+    .tfp-quiz-review-layout { grid-template-columns: 44px minmax(0, 1fr); gap: 16px; }
+    .tfp-quiz-review-main .tfp-week__meeting-review-question { font-size: 16px; margin-bottom: 16px; }
+}
+
+
+/* Quiz review card — visual treatment matched to the supplied reference. */
+.tfp-quiz-review-main .tfp-quiz-review-item {
+    border: 1px solid #D8D8D8;
+    border-radius: 10px;
+    background: #FFFFFF;
+    padding: 22px 48px 26px;
+    box-shadow: 0 2px 3px rgba(0,0,0,.08);
+}
+.tfp-quiz-review-main .tfp-week__meeting-review-question {
+    font-size: 18px;
+    line-height: 130%;
+    font-weight: 700;
+    margin: 0 0 50px;
+    color: #151411;
+}
+.tfp-quiz-review-content-card {
+    width: 100%;
+    color: #151411;
+}
+.tfp-quiz-review-your-answer,
+.tfp-quiz-review-correct-answer {
+    margin: 0 0 50px;
+    font-family: var(--tfp-dash-font-mono);
+    font-size: 14px;
+    line-height: 150%;
+    font-style: italic;
+    font-weight: 600;
+}
+.tfp-quiz-review-your-answer { color: #570506; }
+.tfp-quiz-review-your-answer.is-correct { color: #00666E; }
+.tfp-quiz-review-your-answer strong,
+.tfp-quiz-review-correct-answer strong {
+    font-weight: 700;
+}
+.tfp-quiz-review-your-answer span { font-weight: 400; }
+.tfp-quiz-review-correct-answer {
+    color: #00666E;
+    margin-bottom: 50px;
+}
+.tfp-quiz-review-explanation h4 {
+    margin: 0 0 8px;
+    font-size: 13px;
+    line-height: 1.4;
+    font-weight: 700;
+    color: #151411;
+}
+.tfp-quiz-review-explanation p {
+    margin: 0 0 10px;
+    font-family: "Lora", serif;
+    font-size: 18px;
+    line-height: 180%;
+	font-weight:600;
+    color: #151411;
+}
+.tfp-quiz-review-main .tfp-week__meeting-review-actions {
+    margin-top: 48px;
+    padding-top: 0;
+    justify-content: flex-start;
+    gap: 10px;
+}
+.tfp-quiz-review-main .tfp-week__meeting-review-actions .tfp-quiz-review-prev,
+.tfp-quiz-review-main .tfp-week__meeting-review-actions .tfp-quiz-review-next {
+    background: #00666E !important;
+    border: 1px solid #00666E !important;
+    color: #FFFFFF !important;
+    margin: 0;
+}
+.tfp-quiz-review-main .tfp-week__meeting-review-actions .tfp-quiz-retake-btn,
+.tfp-quiz-review-main .tfp-week__meeting-review-actions .tfp-quiz-review-result-btn {
+    background: #847230 !important;
+    border: 1px solid #847230 !important;
+    color: #FFFFFF !important;
+    margin: 0;
+}
+.tfp-quiz-review-rail {
+    --tfp-quiz-rail-progress: 0%;
+}
+.tfp-quiz-review-rail::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    left: 0;
+    top: 0;
+    width: 4px;
+    height: var(--tfp-quiz-rail-progress);
+    background: #570506;
+    border-radius: 2px;
+    transition: height .25s ease;
+}
+@media (max-width: 700px) {
+    .tfp-quiz-review-main .tfp-quiz-review-item { padding: 20px 18px 22px; }
+    .tfp-quiz-review-main .tfp-week__meeting-review-question { font-size: 14px; margin-bottom: 24px; }
+    .tfp-quiz-review-main .tfp-week__meeting-review-actions { margin-top: 30px; }
+}

@@ -13,7 +13,7 @@ if (!wp_style_is('tfp-dashboard-grades', 'enqueued')) {
     wp_enqueue_style('tfp-dashboard-core', TFP_DASH_URL . 'assets/css/dashboard.css', [], TFP_DASH_VERSION);
     wp_enqueue_style('tfp-dashboard-grades', TFP_DASH_URL . 'assets/css/grades.css', ['tfp-dashboard-core'], TFP_DASH_VERSION);
     wp_enqueue_script('tfp-dashboard-core', TFP_DASH_URL . 'assets/js/dashboard.js', [], TFP_DASH_VERSION, true);
-    wp_enqueue_script('tfp-dashboard-grades', TFP_DASH_URL . 'assets/js/grades.js', [], TFP_DASH_VERSION, true);
+    wp_enqueue_script('tfp-dashboard-grades', TFP_DASH_URL . 'assets/js/grades.js', [], filemtime(TFP_DASH_PATH . 'assets/js/grades.js'), true);
 }
 
 tfp_dashboard_shell_start('grades');

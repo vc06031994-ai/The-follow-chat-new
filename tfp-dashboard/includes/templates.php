@@ -16,6 +16,10 @@ if (!defined('ABSPATH'))
 function tfp_dashboard_template_map()
 {
     return [
+        'tfp-dashboard-admin-home' => [
+            'label' => __('TFP Admin Dashboard — Home', 'tfp-dashboard'),
+            'file' => 'templates/template-admin-home.php',
+        ],
         'tfp-dashboard-home' => [
             'label' => __('TFP Dashboard — Home', 'tfp-dashboard'),
             'file' => 'templates/template-home.php',
@@ -653,6 +657,14 @@ add_filter('pre_handle_404', function ($preempt, $wp_query) {
     $parts = explode('/', $req_path);
     $last = end($parts);
 
+    if ($last === 'admin-documents') {
+        if ($wp_query) {
+            $wp_query->is_404 = false;
+            $wp_query->is_page = true;
+        }
+        status_header(200);
+        return true;
+    }
     if ($last === 'grades' || (isset($_GET['tfp_page']) && $_GET['tfp_page'] === 'grades')) {
         if ($wp_query) {
             $wp_query->is_404 = false;
@@ -690,6 +702,19 @@ add_action('template_redirect', function () {
     $req_path = trim(parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), '/');
     $parts = explode('/', $req_path);
     $last = end($parts);
+
+    if ($last === 'admin-documents') {
+        status_header(200);
+        if ($wp_query) {
+            $wp_query->is_404 = false;
+            $wp_query->is_page = true;
+        }
+        $file = TFP_DASH_PATH . 'templates/template-admin-home.php';
+        if (file_exists($file)) {
+            include $file;
+            exit;
+        }
+    }
 
     if ($last === 'grades' || (isset($_GET['tfp_page']) && $_GET['tfp_page'] === 'grades')) {
         status_header(200);
@@ -738,6 +763,11 @@ add_filter('template_include', function ($template) {
     $req_path = trim(parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), '/');
     $parts = explode('/', $req_path);
     $last = end($parts);
+
+    if ($last === 'admin-documents') {
+        $file = TFP_DASH_PATH . 'templates/template-admin-home.php';
+        if (file_exists($file)) return $file;
+    }
 
     if ($last === 'grades' || (isset($_GET['tfp_page']) && $_GET['tfp_page'] === 'grades')) {
         $file = TFP_DASH_PATH . 'templates/template-grades.php';
@@ -806,6 +836,9 @@ function tfp_dashboard_is_dashboard_page()
     $parts = explode('/', $req_path);
     $last = end($parts);
 
+    if ($last === 'admin-documents') {
+        return true;
+    }
     if ($last === 'grades' || (isset($_GET['tfp_page']) && $_GET['tfp_page'] === 'grades')) {
         return true;
     }
@@ -813,6 +846,12 @@ function tfp_dashboard_is_dashboard_page()
         return true;
     }
     if ($last === 'calendar' || (isset($_GET['tfp_page']) && $_GET['tfp_page'] === 'calendar')) {
+        return true;
+    }
+    if ($last === 'admin-courses') {
+        return true;
+    }
+    if (preg_match('~(?:^|/)admin-course/[^/]+/?$~', $req_path)) {
         return true;
     }
 
@@ -847,6 +886,9 @@ function tfp_dashboard_current_template_slug()
     $parts = explode('/', $req_path);
     $last = end($parts);
 
+    if ($last === 'admin-documents') {
+        return 'tfp-dashboard-admin-home';
+    }
     if ($last === 'grades' || (isset($_GET['tfp_page']) && $_GET['tfp_page'] === 'grades')) {
         return 'tfp-dashboard-grades';
     }
@@ -855,6 +897,12 @@ function tfp_dashboard_current_template_slug()
     }
     if ($last === 'calendar' || (isset($_GET['tfp_page']) && $_GET['tfp_page'] === 'calendar')) {
         return 'tfp-dashboard-calendar';
+    }
+    if ($last === 'admin-courses') {
+        return 'tfp-dashboard-admin-courses';
+    }
+    if (preg_match('~(?:^|/)admin-course/[^/]+/?$~', $req_path)) {
+        return 'tfp-dashboard-admin-course-detail';
     }
 
     // Keep the real public homepage outside dashboard template resolution.
@@ -994,3 +1042,45 @@ function tfp_dashboard_require_login()
     }
 }
 
+
+
+/**
+ * Keep the Admin Dashboard template authoritative even when a theme or
+ * page-builder plugin filters template_include later in the request.
+ */
+add_filter('template_include', function ($template) {
+    if (!is_page()) {
+        return $template;
+    }
+
+    $assigned_template = get_page_template_slug(get_queried_object_id());
+    if ($assigned_template !== 'tfp-dashboard-admin-home') {
+        return $template;
+    }
+
+    $admin_template = TFP_DASH_PATH . 'templates/template-admin-home.php';
+    return is_readable($admin_template) ? $admin_template : $template;
+}, 99);
+
+
+/**
+ * Directly load the selected Admin Dashboard template before the theme's
+ * template loader runs. This prevents Elementor/theme template overrides
+ * from returning an empty page for this custom dashboard.
+ */
+add_action('template_redirect', function () {
+    if (!is_page()) {
+        return;
+    }
+
+    $page_id = get_queried_object_id();
+    if (!$page_id || get_page_template_slug($page_id) !== 'tfp-dashboard-admin-home') {
+        return;
+    }
+
+    $admin_template = TFP_DASH_PATH . 'templates/template-admin-home.php';
+    if (is_readable($admin_template)) {
+        include $admin_template;
+        exit;
+    }
+}, 2);
