@@ -16,6 +16,14 @@ require_once TFP_DI_DIR.'includes/class-tfp-di-admin.php';
 require_once TFP_DI_DIR.'includes/class-tfp-di-oauth.php';
 add_action('plugins_loaded',array('TFP_DI_Admin','instance'));
 add_action('plugins_loaded',array('TFP_DI_OAuth','instance'));
+// Return OAuth users to the actual TFP Dashboard Profile page when available.
+add_filter('tfp_di_return_url',function($url){
+ if(function_exists('tfp_dashboard_get_url')){
+  $profile_url=tfp_dashboard_get_url('tfp-dashboard-profile');
+  if(!empty($profile_url) && $profile_url!=='#') return $profile_url;
+ }
+ return $url;
+});
 register_activation_hook(__FILE__,function(){
  if(false===get_option('tfp_di_settings',false)) add_option('tfp_di_settings',array(),'','no');
 });
