@@ -19,7 +19,7 @@ final class TFP_DI_OAuth {
   $uid=get_current_user_id(); $did=(string)get_user_meta($uid,'tfp_discord_user_id',true); $name=(string)get_user_meta($uid,'tfp_discord_username',true);
   if($did!=='') return '<div class="tfp-di-connection"><p>Discord connected as <strong>'.esc_html($name?:$did).'</strong>.</p></div>';
   $url=wp_nonce_url(admin_url('admin-post.php?action=tfp_di_oauth_start'),'tfp_di_oauth_start');
-  return '<div class="tfp-di-connection"><a class="button button-primary" href="'.esc_url($url).'">Connect Discord</a></div>';
+  return '<div class="tfp-di-connection"><a class="tfp-btn tfp-btn-primary" href="'.esc_url($url).'">Connect Discord</a></div>';
  }
  public function start(){
   if(!is_user_logged_in()) auth_redirect();
