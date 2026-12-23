@@ -288,8 +288,8 @@ function tfp_dashboard_render_facilitator_profile_content()
 
                 <div class="tfp-fac-profile-view tfp-profile-section__view">
                     <div class="tfp-fac-profile-row">
-                        <span><?php esc_html_e('Discord Username', 'tfp-dashboard'); ?></span>
-                        <p data-field="discord_username"><?php echo esc_html($discord ?: '—'); ?></p>
+                        <span><?php esc_html_e('Discord Account', 'tfp-dashboard'); ?></span>
+                        <div data-field="discord_username"><?php echo do_shortcode('[tfp_discord_connect]'); ?></div>
                     </div>
 
                     <div class="tfp-fac-profile-row tfp-fac-profile-row--checks">
@@ -327,10 +327,7 @@ function tfp_dashboard_render_facilitator_profile_content()
                       hidden>
                     <input type="hidden" name="section" value="connection">
 
-                    <label class="tfp-fac-profile-field tfp-dash-form__fields">
-                        <?php esc_html_e('Discord Username', 'tfp-dashboard'); ?>
-                        <input type="text" name="discord_username" value="<?php echo esc_attr($discord); ?>" placeholder="<?php esc_attr_e('e.g. yourname_1234', 'tfp-dashboard'); ?>">
-                    </label>
+                    <p class="tfp-profile-section__sub">Discord is linked securely through your Discord account. Use the connection control above to manage it.</p>
 
                     <div class="tfp-fac-profile-checkgroup">
                         <span class="tfp-fac-profile-checkgroup__label"><?php esc_html_e('Preferred Contact', 'tfp-dashboard'); ?></span>
