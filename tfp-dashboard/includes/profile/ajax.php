@@ -97,13 +97,7 @@ function tfp_profile_save_personal_information($user_id)
     update_user_meta($user_id, 'billing_first_name', $first_name);
     update_user_meta($user_id, 'billing_last_name', $last_name);
 
-    // Optional fields — only present on the single-form Update Profile
-    // page (includes/page-update-profile.php). The section-scoped Profile
-    // page sends Discord username separately via section=connection, so
-    // these are simply absent there and nothing changes for that flow.
-    if (isset($_POST['discord_username'])) {
-        update_user_meta($user_id, 'tfp_discord_username', sanitize_text_field(wp_unslash($_POST['discord_username'])));
-    }
+    // Discord identity is managed only by verified Discord OAuth.
     if (isset($_POST['email_optin'])) {
         update_user_meta($user_id, 'tfp_email_optin', !empty($_POST['email_optin']) ? 1 : 0);
     }
