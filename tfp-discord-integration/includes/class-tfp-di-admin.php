@@ -3,7 +3,7 @@ if (!defined('ABSPATH')) exit;
 final class TFP_DI_Admin {
  private static $instance;
  public static function instance(){if(!self::$instance) self::$instance=new self(); return self::$instance;}
- private function __construct(){add_action('admin_menu',array($this,'menu')); add_action('admin_post_tfp_di_save',array($this,'save')); add_action('admin_post_tfp_di_test',array($this,'test'));}
+ private function __construct(){add_action('admin_menu',array($this,'menu')); add_action('admin_post_tfp_di_save',array($this,'save')); add_action('admin_post_tfp_di_test',array($this,'test')); add_action('admin_post_tfp_di_sync_linked',array($this,'sync_linked'));}
  private function settings(){ $s=get_option('tfp_di_settings',array()); return is_array($s)?$s:array(); }
  private function v($k,$d=''){ $s=$this->settings(); return isset($s[$k])?$s[$k]:$d; }
  public function menu(){add_menu_page('Discord Integration','Discord Integration','manage_options','tfp-discord-integration',array($this,'page'),'dashicons-format-chat',58);}
@@ -37,14 +37,29 @@ final class TFP_DI_Admin {
   }
   wp_safe_redirect(admin_url('admin.php?page=tfp-discord-integration&test='.rawurlencode($msg))); exit;
  }
+ public function sync_linked(){
+  if(!current_user_can('manage_options')) wp_die('Not allowed');
+  check_admin_referer('tfp_di_sync_linked');
+  if(!class_exists('TFP_DI_Roles')) wp_die('Discord role sync is unavailable.');
+  $users=get_users(array('meta_key'=>'tfp_discord_user_id','meta_compare'=>'EXISTS','fields'=>'ID','number'=>500));
+  $ok=0; $failed=0; $skipped=0;
+  foreach($users as $user_id){
+   $result=TFP_DI_Roles::sync_user($user_id,'admin_bulk_sync');
+   if(is_wp_error($result)) $failed++;
+   elseif(isset($result['status']) && $result['status']==='not_linked') $skipped++;
+   else $ok++;
+  }
+  wp_safe_redirect(admin_url('admin.php?page=tfp-discord-integration&sync_ok='.$ok.'&sync_failed='.$failed.'&sync_skipped='.$skipped)); exit;
+ }
  public function page(){
   if(!current_user_can('manage_options')) return;
   $cb=admin_url('admin-post.php?action=tfp_di_oauth_callback');
   ?>
   <div class="wrap"><h1>TFP Discord Integration</h1>
-  <p>Version 0.2.0: Discord OAuth account linking and server-join flow. Role automation, cohort channels and LMS status synchronization are still pending.</p>
+  <p>Version 0.3.0: Discord OAuth account linking, server join and LMS-driven Disciple / Facilitator / Alumni role synchronization.</p>
   <?php if(isset($_GET['saved'])): ?><div class="notice notice-success"><p>Settings saved.</p></div><?php endif; ?>
   <?php if(isset($_GET['test'])): ?><div class="notice notice-info"><p><?php echo esc_html(sanitize_text_field(wp_unslash($_GET['test']))); ?></p></div><?php endif; ?>
+  <?php if(isset($_GET['sync_ok'])): ?><div class="notice notice-info"><p><?php echo esc_html(sprintf('Role sync finished: %d successful, %d failed, %d skipped.',absint($_GET['sync_ok']),absint($_GET['sync_failed']??0),absint($_GET['sync_skipped']??0))); ?></p></div><?php endif; ?>
   <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><input type="hidden" name="action" value="tfp_di_save"><?php wp_nonce_field('tfp_di_save'); ?>
   <h2>API Credentials</h2><table class="form-table">
   <tr><th>Client ID</th><td><input class="regular-text" name="client_id" value="<?php echo esc_attr($this->v('client_id')); ?>"></td></tr>
@@ -60,6 +75,7 @@ final class TFP_DI_Admin {
   <tr><th>Cohort Role IDs</th><td><textarea class="large-text" rows="4" name="cohort_role_ids"><?php echo esc_textarea($this->v('cohort_role_ids')); ?></textarea><p class="description">One per line: Cohort name = Discord Role ID. Not used yet.</p></td></tr>
   <tr><th>Enable integration</th><td><label><input type="checkbox" name="enabled" value="1" <?php checked($this->v('enabled'),'1'); ?>> Enable OAuth connection and server join</label><p class="description">OAuth and join actions run only when enabled.</p></td></tr></table><?php submit_button('Save Discord Settings'); ?></form>
   <hr><h2>Connection Test</h2><p>Tests the saved bot token without changing server members, roles or channels.</p><form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><input type="hidden" name="action" value="tfp_di_test"><?php wp_nonce_field('tfp_di_test'); ?><?php submit_button('Test Bot Connection','secondary','submit',false); ?></form>
+  <hr><h2>Synchronize linked accounts</h2><p>After saving all three role IDs, use this to apply current LMS status to Discord accounts already linked to WordPress. Only the configured Disciple, Facilitator and Alumni roles are managed; all other server roles are left untouched.</p><form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><input type="hidden" name="action" value="tfp_di_sync_linked"><?php wp_nonce_field('tfp_di_sync_linked'); ?><?php submit_button('Sync Linked Discord Accounts','secondary','submit',false); ?></form>
   <h2>Connect button</h2><p>Add shortcode <code>[tfp_discord_connect]</code> to the logged-in user's profile page or another members-only page to show the Discord connect button.</p>
   <p class="description">This plugin does not modify tfp-dashboard or MEE6.</p></div><?php
  }
