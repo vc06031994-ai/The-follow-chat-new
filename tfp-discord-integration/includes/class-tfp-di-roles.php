@@ -74,7 +74,10 @@ final class TFP_DI_Roles {
         $order = wc_get_order($order_id);
         if (!$order) return;
         $user_id = (int) $order->get_customer_id();
-        if ($user_id) self::sync_user($user_id, 'order_status_changed');
+        if ($user_id) {
+            wp_cache_delete('tfp_has_paid_' . $user_id, 'tfp_dashboard');
+            self::sync_user($user_id, 'order_status_changed');
+        }
     }
 
     private static function target_role($user_id) {
