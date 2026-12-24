@@ -53,8 +53,12 @@ final class TFP_DI_Roles {
                 $course_id = absint($data['course_id']);
             }
         }
-        if ($user_id && $course_id === self::DISCIPLE_COURSE_ID) {
-            update_user_meta($user_id, 'tfp_di_58_week_completed', '1');
+        if ($user_id) {
+            // Only the designated 58-week programme completion promotes a user to Alumni.
+            if ($course_id === self::DISCIPLE_COURSE_ID) {
+                update_user_meta($user_id, 'tfp_di_58_week_completed', '1');
+            }
+            // Completing any course may change whether another active enrolment remains.
             self::sync_user($user_id, 'course_completed');
         }
     }
@@ -62,7 +66,8 @@ final class TFP_DI_Roles {
     public static function course_access_updated($user_id, $course_id, $access_list = array(), $remove = false) {
         $user_id = absint($user_id);
         $course_id = absint($course_id);
-        if ($user_id && $course_id === self::DISCIPLE_COURSE_ID) {
+        if ($user_id && $course_id) {
+            // Re-evaluate all courses whenever LearnDash grants or removes course access.
             self::sync_user($user_id, 'course_access_updated');
         }
     }
@@ -82,6 +87,38 @@ final class TFP_DI_Roles {
         }
     }
 
+    /**
+     * Return true when LearnDash reports at least one currently accessible course.
+     * This intentionally has no fixed course-ID allowlist, so future courses work too.
+     */
+    private static function has_active_course_enrolment($user_id) {
+        $course_ids = array();
+
+        if (function_exists('learndash_user_get_enrolled_courses')) {
+            $course_ids = learndash_user_get_enrolled_courses($user_id);
+        } elseif (function_exists('ld_get_mycourses')) {
+            $course_ids = ld_get_mycourses($user_id);
+        }
+
+        if (!is_array($course_ids)) {
+            $course_ids = array();
+        }
+
+        $course_ids = array_values(array_unique(array_filter(array_map('absint', $course_ids))));
+        foreach ($course_ids as $course_id) {
+            if (function_exists('sfwd_lms_has_access')) {
+                if (sfwd_lms_has_access($course_id, $user_id)) {
+                    return true;
+                }
+            } else {
+                // Without LearnDash's access API, do not grant a role on an unverified enrolment.
+                return false;
+            }
+        }
+
+        return false;
+    }
+
     private static function target_role($user_id) {
         $user = get_userdata($user_id);
         if (!$user) return '';
@@ -91,25 +128,14 @@ final class TFP_DI_Roles {
             return 'facilitator';
         }
 
-        $course_id = function_exists('tfp_ld_get_program_course_id')
-            ? (int) tfp_ld_get_program_course_id($user_id)
-            : (int) get_user_meta($user_id, 'tfp_program_choice', true);
-
-        if ($course_id !== self::DISCIPLE_COURSE_ID) return '';
-
+        // Alumni is reserved for completion of the existing 58-week programme.
         $completed = get_user_meta($user_id, 'tfp_di_58_week_completed', true) === '1';
-        if (!$completed && function_exists('learndash_is_course_complete')) {
-            $completed = (bool) learndash_is_course_complete($user_id, self::DISCIPLE_COURSE_ID);
+        if ($completed) {
+            return 'alumni';
         }
-        if ($completed) return 'alumni';
 
-        if (function_exists('tfp_billing_user_has_paid') && !tfp_billing_user_has_paid($user_id)) {
-            return '';
-        }
-        if (function_exists('sfwd_lms_has_access') && !sfwd_lms_has_access(self::DISCIPLE_COURSE_ID, $user_id)) {
-            return '';
-        }
-        return 'disciple';
+        // Any active LearnDash course enrolment qualifies a learner for TFP STUDENT.
+        return self::has_active_course_enrolment($user_id) ? 'disciple' : '';
     }
 
     public static function sync_user($user_id, $reason = 'manual') {
