@@ -14,8 +14,10 @@ define('TFP_DI_DIR',plugin_dir_path(__FILE__));
 require_once TFP_DI_DIR.'includes/class-tfp-di-crypto.php';
 require_once TFP_DI_DIR.'includes/class-tfp-di-admin.php';
 require_once TFP_DI_DIR.'includes/class-tfp-di-oauth.php';
+require_once TFP_DI_DIR.'includes/class-tfp-di-roles.php';
 add_action('plugins_loaded',array('TFP_DI_Admin','instance'));
 add_action('plugins_loaded',array('TFP_DI_OAuth','instance'));
+add_action('plugins_loaded',array('TFP_DI_Roles','boot'));
 // Return OAuth users to the actual TFP Dashboard Profile page when available.
 add_filter('tfp_di_return_url',function($url){
  if(function_exists('tfp_dashboard_get_url')){
