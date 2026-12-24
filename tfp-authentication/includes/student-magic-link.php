@@ -131,6 +131,57 @@ function tfp_student_magic_link_request_ajax() {
 add_action('wp_ajax_nopriv_tfp_student_magic_link', 'tfp_student_magic_link_request_ajax');
 add_action('wp_ajax_tfp_student_magic_link', 'tfp_student_magic_link_request_ajax');
 
+/**
+ * Resolve the correct TFP landing page for an authenticated student or facilitator.
+ * Other account types retain the redirect chosen by WordPress/WooCommerce.
+ */
+function tfp_auth_get_role_dashboard_url($user) {
+    if (!$user instanceof WP_User || !$user->exists()) {
+        return '';
+    }
+
+    $roles = (array) $user->roles;
+    $is_facilitator = (bool) array_intersect(['facilitator', 'group_leader'], $roles);
+
+    if ($is_facilitator) {
+        if (function_exists('tfp_dashboard_get_url')) {
+            $url = (string) tfp_dashboard_get_url('tfp-dashboard-facilitator-home');
+            if ($url !== '' && $url !== '#') {
+                return $url;
+            }
+        }
+
+        $page = get_page_by_path('facilitator-console');
+        return $page ? (string) get_permalink($page->ID) : '';
+    }
+
+    if (tfp_student_magic_link_is_program_user($user->ID) && function_exists('tfp_dashboard_get_url')) {
+        $url = (string) tfp_dashboard_get_url('tfp-dashboard-home');
+        if ($url !== '' && $url !== '#') {
+            return $url;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * Apply role-aware redirects to standard WordPress and WooCommerce logins too.
+ * This prevents WooCommerce's default My Account destination from overriding
+ * the TFP dashboard destination for students and facilitators.
+ */
+function tfp_auth_role_aware_login_redirect($redirect_to, $requested_redirect_to, $user) {
+    $dashboard_url = tfp_auth_get_role_dashboard_url($user);
+    return $dashboard_url ?: $redirect_to;
+}
+add_filter('login_redirect', 'tfp_auth_role_aware_login_redirect', 999, 3);
+
+function tfp_auth_role_aware_woocommerce_login_redirect($redirect, $user) {
+    $dashboard_url = tfp_auth_get_role_dashboard_url($user);
+    return $dashboard_url ?: $redirect;
+}
+add_filter('woocommerce_login_redirect', 'tfp_auth_role_aware_woocommerce_login_redirect', 999, 2);
+
 function tfp_student_magic_link_consume() {
     if (
         empty($_GET['tfp_student_magic_login'])
@@ -140,14 +191,23 @@ function tfp_student_magic_link_consume() {
         return;
     }
 
-    if (is_user_logged_in()) {
-        return;
-    }
-
     $user_id = absint($_GET['uid']);
     $token = sanitize_text_field(wp_unslash($_GET['token']));
 
     if (!$user_id || !$token) {
+        return;
+    }
+
+    // If a user is already authenticated, never leave them on My Account
+    // merely because a magic-link URL was opened again in the same browser.
+    // Keep the current authenticated identity and route it to its own dashboard.
+    if (is_user_logged_in()) {
+        $current_user = wp_get_current_user();
+        $dashboard_url = tfp_auth_get_role_dashboard_url($current_user);
+        if ($dashboard_url) {
+            wp_safe_redirect($dashboard_url);
+            exit;
+        }
         return;
     }
 
