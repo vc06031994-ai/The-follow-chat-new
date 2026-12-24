@@ -16,6 +16,8 @@ final class TFP_DI_Roles {
         add_action('woocommerce_order_status_processing', array(__CLASS__, 'order_status_changed'), 20, 1);
         add_action('woocommerce_order_status_completed', array(__CLASS__, 'order_status_changed'), 20, 1);
         add_action('woocommerce_order_status_refunded', array(__CLASS__, 'order_status_changed'), 20, 1);
+        add_action('woocommerce_order_status_cancelled', array(__CLASS__, 'order_status_changed'), 20, 1);
+        add_action('woocommerce_order_status_failed', array(__CLASS__, 'order_status_changed'), 20, 1);
         add_action('set_user_role', array(__CLASS__, 'user_role_changed'), 20, 3);
         add_action('add_user_role', array(__CLASS__, 'user_role_added'), 20, 2);
         add_action('remove_user_role', array(__CLASS__, 'user_role_removed'), 20, 2);
