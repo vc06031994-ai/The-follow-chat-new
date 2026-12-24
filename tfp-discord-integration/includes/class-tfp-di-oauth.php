@@ -66,7 +66,9 @@ final class TFP_DI_OAuth {
   if(!empty($tokens['refresh_token'])) { $refresh_enc=TFP_DI_Crypto::encrypt($tokens['refresh_token']); if(!is_wp_error($refresh_enc)) update_user_meta($uid,'tfp_discord_refresh_token_enc',$refresh_enc); }
   update_user_meta($uid,'tfp_discord_token_expires',time()+absint($tokens['expires_in']??0));
   $join=$this->join_guild($s,$did,$tokens['access_token']);
-  $target=add_query_arg(array('discord'=>'connected','discord_join'=>$join['status']),$this->return_url());
+  $role_sync = class_exists('TFP_DI_Roles') ? TFP_DI_Roles::sync_user($uid, 'oauth_connected') : array('status'=>'not_loaded');
+  $role_status = is_wp_error($role_sync) ? 'pending' : ($role_sync['role'] ?? $role_sync['status'] ?? 'pending');
+  $target=add_query_arg(array('discord'=>'connected','discord_join'=>$join['status'],'discord_role_sync'=>$role_status),$this->return_url());
   wp_safe_redirect($target); exit;
  }
  private function join_guild($s,$discord_id,$access_token){
