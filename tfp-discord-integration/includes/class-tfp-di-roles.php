@@ -16,6 +16,9 @@ final class TFP_DI_Roles {
         add_action('woocommerce_order_status_processing', array(__CLASS__, 'order_status_changed'), 20, 1);
         add_action('woocommerce_order_status_completed', array(__CLASS__, 'order_status_changed'), 20, 1);
         add_action('woocommerce_order_status_refunded', array(__CLASS__, 'order_status_changed'), 20, 1);
+        add_action('set_user_role', array(__CLASS__, 'user_role_changed'), 20, 3);
+        add_action('add_user_role', array(__CLASS__, 'user_role_added'), 20, 2);
+        add_action('remove_user_role', array(__CLASS__, 'user_role_removed'), 20, 2);
     }
 
     private static function settings() {
@@ -62,6 +65,10 @@ final class TFP_DI_Roles {
             self::sync_user($user_id, 'course_access_updated');
         }
     }
+
+    public static function user_role_changed($user_id, $role, $old_roles) { self::sync_user($user_id, 'wordpress_role_changed'); }
+    public static function user_role_added($user_id, $role) { self::sync_user($user_id, 'wordpress_role_added'); }
+    public static function user_role_removed($user_id, $role) { self::sync_user($user_id, 'wordpress_role_removed'); }
 
     public static function order_status_changed($order_id) {
         if (!function_exists('wc_get_order')) return;
