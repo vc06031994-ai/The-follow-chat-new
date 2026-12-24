@@ -44,10 +44,9 @@ final class TFP_DI_Roles {
             } elseif (!empty($data['user_id'])) {
                 $user_id = absint($data['user_id']);
             }
-            if (!empty($data['course']) && is_object($data['course']) && !empty($data['course']->ID)) {
-                $course_id = (int) $data['course']->ID;
-            } elseif (!empty($data['course']->ID)) {
-                $course_id = (int) $data['course']->ID;
+            $course = $data['course'] ?? null;
+            if (is_object($course) && !empty($course->ID)) {
+                $course_id = (int) $course->ID;
             } elseif (!empty($data['course_id'])) {
                 $course_id = absint($data['course_id']);
             }
