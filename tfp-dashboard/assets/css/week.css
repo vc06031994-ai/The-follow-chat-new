@@ -1103,7 +1103,7 @@ body.tfp-dashboard-body .tfp-week__meeting-status.is-in-progress {
 /* Keep every Meeting Task label, status chip and action in fixed columns so all chips/buttons line up vertically. */
 .tfp-week__meeting-task {
     display: grid;
-    grid-template-columns: minmax(0, 150px) 120px auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     column-gap: 14px;
     padding: 14px 0;
@@ -1118,7 +1118,7 @@ body.tfp-dashboard-body .tfp-week__meeting-status.is-in-progress {
 }
 
 .tfp-week__meeting-task .tfp-week__meeting-status {
-    justify-self: center
+    justify-self: end
 }
 
 .tfp-week__meeting-task .tfp-dash-btn-small {
