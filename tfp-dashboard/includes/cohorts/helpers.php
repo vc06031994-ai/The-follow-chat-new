@@ -15,6 +15,41 @@ if (!defined('ABSPATH')) exit;
  * Cohort meta keys, in one place so the meta box, the query API and the
  * checkout all agree.
  */
+/**
+ * Generate a consistent cohort identifier from course, quarter, day and time.
+ * Example: 12-WK-Q1-MON-9AM.
+ */
+function tfp_cohort_course_abbreviation($title) {
+    $title = trim(wp_strip_all_tags((string) $title));
+    if (preg_match('/\b(\d+)\s*[- ]?\s*weeks?\b/i', $title, $m)) return $m[1] . '-WK';
+    $words = preg_split('/[^A-Za-z0-9]+/', strtoupper($title), -1, PREG_SPLIT_NO_EMPTY);
+    $code = '';
+    foreach ($words as $word) {
+        $code .= ctype_digit($word) ? $word : substr($word, 0, 1);
+        if (strlen($code) >= 4) break;
+    }
+    return substr($code ?: 'CRS', 0, 4);
+}
+function tfp_cohort_generate_name($course_id, $start_date, $day, $time) {
+    $course = get_post(absint($course_id));
+    $date = DateTime::createFromFormat('!Y-m-d', (string) $start_date);
+    if (!$course || $course->post_type !== 'sfwd-courses' || !$date) return '';
+    $day = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', (string) $day), 0, 3));
+    if (!$day) $day = strtoupper($date->format('D'));
+    $time = strtoupper(trim((string) $time));
+    if (!preg_match('/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)$/', $time, $m)) return '';
+    $time_code = $m[1] . (!empty($m[2]) && (int) $m[2] ? $m[2] : '') . $m[3];
+    $quarter = (int) ceil((int) $date->format('n') / 3);
+    return sprintf('%s-Q%d-%s-%s', tfp_cohort_course_abbreviation($course->post_title), $quarter, $day, $time_code);
+}
+function tfp_cohort_name_parts_from_schedule($schedule) {
+    $day = '';
+    $time = '';
+    if (preg_match('/\b(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)s?\b/i', (string) $schedule, $m)) $day = $m[1];
+    if (preg_match('/\b(\d{1,2}(?::\d{2})?\s*(?:AM|PM))\b/i', (string) $schedule, $m)) $time = $m[1];
+    return [$day, $time];
+}
+
 function tfp_cohort_meta_keys()
 {
     return [
