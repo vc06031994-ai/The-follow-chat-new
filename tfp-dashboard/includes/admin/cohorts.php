@@ -191,10 +191,10 @@ function tfp_admin_create_cohort_ajax() {
     }
 
     $discord_room = sanitize_text_field(wp_unslash($_POST['discord_room'] ?? ''));
-    $month = (int) $date->format('n');
-    $semester = ($month >= 3 && $month <= 5) ? 'Spring' : (($month >= 6 && $month <= 8) ? 'Summer' : (($month >= 9 && $month <= 11) ? 'Fall' : 'Winter'));
-    $group_number = 1;
-    $title = sprintf('%s — %s %s — %s — Group %d', get_the_title($course_id), $semester, $date->format('Y'), $day, $group_number);
+    $title = tfp_cohort_generate_name($course_id, $start_date, $day, $time . ' ' . $ampm);
+    if (!$title) {
+        wp_send_json_error(['message' => __('Unable to generate the cohort name. Check the meeting time.', 'tfp-dashboard')], 400);
+    }
 
     $post_id = wp_insert_post([
         'post_type' => 'tfp_cohort',
