@@ -43,6 +43,17 @@
             name.value = courseAbbreviation(selected.text) + '-Q' + Math.ceil(parts[1] / 3) + '-' + day.value.slice(0, 3).toUpperCase() + '-' + timeCode;
         }
 
+        const startDateField = form.querySelector('[name="start_date"]');
+        if (startDateField) {
+            // Keep the native date input and explicitly open its picker on click
+            // in browsers that support showPicker().
+            startDateField.addEventListener('click', function () {
+                if (typeof startDateField.showPicker === 'function') {
+                    try { startDateField.showPicker(); } catch (error) { /* Native picker remains available. */ }
+                }
+            });
+        }
+
         function openModal() {
             modal.classList.add('is-open');
             modal.setAttribute('aria-hidden', 'false');
