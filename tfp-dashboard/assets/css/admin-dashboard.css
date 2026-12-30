@@ -4102,7 +4102,6 @@ body.tfp-admin-dashboard-view.tfp-admin-users-home-view .tfp-admin-users-payment
 }
 
 /* Keep theme hover states from tinting Admin dashboard actions pink. */
-body.tfp-admin-dashboard-view button:hover,
 body.tfp-admin-dashboard-view a[role="button"]:hover,
 body.tfp-admin-dashboard-view input[type="button"]:hover,
 body.tfp-admin-dashboard-view input[type="submit"]:hover {

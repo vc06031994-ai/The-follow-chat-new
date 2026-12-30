@@ -255,9 +255,11 @@ body.tfp-admin-dashboard-view.tfp-admin-cohorts-view .tfp-cohort-field label {
 }
 body.tfp-admin-dashboard-view.tfp-admin-cohorts-view .tfp-cohort-field input,
 body.tfp-admin-dashboard-view.tfp-admin-cohorts-view .tfp-cohort-field select {
-    display: block; width: 100%; height: 49px; min-height: 49px; margin: 0;
-    padding: 0 13px; border: 1px solid #777; border-radius: 0; background: #fff;
-    color: #454545; font: 400 14px/1.2 "Eudoxus Sans", sans-serif; box-shadow: none;
+    min-height: 44px;
+    border: 1px solid var(--tfp-dash-border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font: 400 14px / 1.4 var(--tfp-dash-font);
 }
 body.tfp-admin-dashboard-view.tfp-admin-cohorts-view .tfp-cohort-field input[readonly] {
     color: #5d5d5d; cursor: default;

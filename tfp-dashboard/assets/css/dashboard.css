@@ -1068,3 +1068,19 @@ html.tfp-sidebar-pre-collapsed .tfp-dash-sidebar__logo--collapsed {
 html.tfp-sidebar-pre-collapsed .tfp-dash-sidebar {
     transition: none !important;
 }
+
+.select2-selection__rendered{
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    height: 34px !important;
+    line-height: 34px !important;
+    padding: 0 36px 0 10px !important;
+    font: 500 13px/34px var(--tfp-dash-font) !important;
+    color: var(--tfp-dash-text) !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
