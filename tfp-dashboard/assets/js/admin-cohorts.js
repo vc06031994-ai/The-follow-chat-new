@@ -15,21 +15,32 @@
         const name = form.querySelector('#tfp-cohort-auto-name');
         const closeButtons = modal.querySelectorAll('[data-tfp-close-cohort-modal]');
 
-        function semesterFor(month) {
-            if (month >= 3 && month <= 5) return 'Spring';
-            if (month >= 6 && month <= 8) return 'Summer';
-            if (month >= 9 && month <= 11) return 'Fall';
-            return 'Winter';
+        function courseAbbreviation(title) {
+            const match = title.trim().match(/\b(\d+)\s*[- ]?\s*weeks?\b/i);
+            if (match) return match[1] + '-WK';
+            const words = title.toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
+            let code = '';
+            words.forEach(function (word) {
+                if (code.length < 4) code += /^\d+$/.test(word) ? word : word.charAt(0);
+            });
+            return (code || 'CRS').slice(0, 4);
         }
 
         function updateName() {
             const selected = course.options[course.selectedIndex];
-            if (!course.value || !date.value || !day.value) {
+            const timeField = form.querySelector('[name="meeting_time"]');
+            const ampmField = form.querySelector('[name="meeting_ampm"]');
+            if (!course.value || !date.value || !day.value || !timeField.value.trim()) {
                 name.value = '';
                 return;
             }
             const parts = date.value.split('-').map(Number);
-            name.value = selected.text + ' — ' + semesterFor(parts[1]) + ' ' + parts[0] + ' — ' + day.value + ' — Group 1';
+            const match = timeField.value.trim().match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?$/i);
+            if (!match) { name.value = ''; return; }
+            const period = (match[3] || ampmField.value).toUpperCase();
+            if (period !== 'AM' && period !== 'PM') { name.value = ''; return; }
+            const timeCode = match[1] + (match[2] && parseInt(match[2], 10) ? match[2] : '') + period;
+            name.value = courseAbbreviation(selected.text) + '-Q' + Math.ceil(parts[1] / 3) + '-' + day.value.slice(0, 3).toUpperCase() + '-' + timeCode;
         }
 
         function openModal() {
@@ -49,7 +60,7 @@
 
         openButton.addEventListener('click', openModal);
         closeButtons.forEach(function (button) { button.addEventListener('click', closeModal); });
-        [course, date, day].forEach(function (field) { field.addEventListener('change', updateName); });
+        [course, date, day, form.querySelector('[name="meeting_time"]'), form.querySelector('[name="meeting_ampm"]')].forEach(function (field) { field.addEventListener('change', updateName); field.addEventListener('input', updateName); });
         document.addEventListener('keydown', function (event) {
             if (event.key === 'Escape' && modal.classList.contains('is-open')) closeModal();
         });
