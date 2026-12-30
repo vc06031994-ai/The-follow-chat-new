@@ -131,7 +131,8 @@ add_action('save_post_tfp_cohort', function ($post_id) {
         return;
     }
 
-    update_post_meta($post_id, '_related_course', absint($_POST['tfp_cohort_course'] ?? 0));
+    $course_id = absint($_POST['tfp_cohort_course'] ?? 0);
+    update_post_meta($post_id, '_related_course', $course_id);
 
     $product = absint($_POST['tfp_cohort_product'] ?? 0);
     if ($product) {
@@ -140,8 +141,18 @@ add_action('save_post_tfp_cohort', function ($post_id) {
         delete_post_meta($post_id, '_related_product');
     }
 
-    update_post_meta($post_id, '_start_date', sanitize_text_field($_POST['tfp_cohort_start_date'] ?? ''));
-    update_post_meta($post_id, '_schedule_text', sanitize_text_field($_POST['tfp_cohort_schedule'] ?? ''));
+    $start_date = sanitize_text_field($_POST['tfp_cohort_start_date'] ?? '');
+    $schedule = sanitize_text_field($_POST['tfp_cohort_schedule'] ?? '');
+    update_post_meta($post_id, '_start_date', $start_date);
+    update_post_meta($post_id, '_schedule_text', $schedule);
+    if ($course_id && $start_date && function_exists('tfp_cohort_name_parts_from_schedule')) {
+        list($meeting_day, $meeting_time) = tfp_cohort_name_parts_from_schedule($schedule);
+        $generated_name = tfp_cohort_generate_name($course_id, $start_date, $meeting_day, $meeting_time);
+        if ($generated_name && get_the_title($post_id) !== $generated_name) {
+            remove_action('save_post_tfp_cohort', __FUNCTION__);
+            wp_update_post(['ID' => $post_id, 'post_title' => $generated_name]);
+        }
+    }
     update_post_meta($post_id, '_meeting_url', esc_url_raw($_POST['tfp_cohort_meeting_url'] ?? ''));
 
     $facilitator_user_id = absint($_POST['tfp_cohort_facilitator_user_id'] ?? 0);
