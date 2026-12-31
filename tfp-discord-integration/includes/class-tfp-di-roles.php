@@ -37,6 +37,44 @@ final class TFP_DI_Roles {
         );
     }
 
+    /**
+     * Parse administrator-managed entity ID => Discord role ID mappings.
+     * Lines accept "123 = 456" or "123:456". Invalid/blank lines are ignored.
+     */
+    private static function parse_role_map($raw) {
+        $map = array();
+        $lines = preg_split('/\\r\\n|\\r|\\n/', (string) $raw);
+        foreach ($lines as $line) {
+            $line = trim($line);
+            if ($line === '' || strpos($line, '#') === 0) continue;
+            if (!preg_match('/^(\\d+)\\s*(?:=|:)\\s*(\\d+)$/', $line, $match)) continue;
+            $entity_id = absint($match[1]);
+            $role_id = preg_replace('/[^0-9]/', '', $match[2]);
+            if ($entity_id && $role_id !== '') $map[$entity_id] = $role_id;
+        }
+        return $map;
+    }
+
+    /** Return LearnDash course ID => Discord role ID mappings. */
+    public static function course_role_map() {
+        $settings = self::settings();
+        return self::parse_role_map($settings['course_role_ids'] ?? '');
+    }
+
+    /** Return TFP cohort post ID => Discord role ID mappings. */
+    public static function cohort_role_map() {
+        $settings = self::settings();
+        return self::parse_role_map($settings['cohort_role_ids'] ?? '');
+    }
+
+    /** Return all explicitly configured TFP role IDs, including dynamic mappings. */
+    public static function managed_role_ids() {
+        $ids = self::role_ids();
+        $ids = array_filter($ids);
+        $ids = array_merge($ids, array_values(self::course_role_map()), array_values(self::cohort_role_map()));
+        return array_values(array_unique(array_filter(array_map('strval', $ids))));
+    }
+
     public static function course_completed($data) {
         $user_id = 0;
         $course_id = 0;
