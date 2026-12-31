@@ -219,8 +219,18 @@ function tfp_admin_create_cohort_ajax() {
         update_post_meta($post_id, '_meeting_url', esc_url_raw($discord_room));
     }
 
+    // Provision the cohort's private Discord role/category/channels once all
+    // WordPress cohort metadata has been written. Failure does not lose the cohort.
+    $discord_provision = null;
+    if (class_exists('TFP_DI_Roles')) {
+        $discord_provision = TFP_DI_Roles::provision_cohort($post_id);
+    }
+
     wp_send_json_success([
-        'message' => __('Cohort created successfully.', 'tfp-dashboard'),
+        'message' => is_wp_error($discord_provision)
+            ? sprintf(__('Cohort created. Discord provisioning needs attention: %s', 'tfp-dashboard'), $discord_provision->get_error_message())
+            : __('Cohort created successfully.', 'tfp-dashboard'),
+        'discord_provision_status' => is_wp_error($discord_provision) ? 'failed' : ($discord_provision['status'] ?? 'not_available'),
         'redirect' => tfp_admin_cohorts_url(),
         'id' => $post_id,
     ]);
