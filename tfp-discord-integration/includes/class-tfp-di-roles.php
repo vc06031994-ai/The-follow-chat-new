@@ -2,8 +2,8 @@
 /**
  * LMS-driven Discord role synchronization.
  *
- * Only the three explicitly configured TFP roles are managed here. MEE6,
- * language, country, badge and other server roles are never modified.
+ * Only explicitly configured TFP lifecycle and mapped course roles are managed.
+ * MEE6, language, country, badge and other unrelated server roles are untouched.
  */
 if (!defined('ABSPATH')) exit;
 
