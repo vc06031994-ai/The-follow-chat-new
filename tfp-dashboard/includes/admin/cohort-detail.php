@@ -152,7 +152,7 @@ function tfp_admin_cohort_detail_data($cohort_id) {
         'discord_provision_status' => (string) get_post_meta($cohort->ID, '_tfp_di_provision_status', true),
         'status' => (function_exists('TFP_DI_Roles') && TFP_DI_Roles::cohort_is_ended($cohort->ID))
             ? __('Closed / Archived', 'tfp-dashboard')
-            : ($cohort->post_status === 'publish' ? __('Active', 'tfp-dashboard') : __('Draft', 'tfp-dashboard')),
+            : ($data['cohort']->post_status === 'publish' ? __('Active', 'tfp-dashboard') : __('Draft', 'tfp-dashboard')),
     ];
 }
 
