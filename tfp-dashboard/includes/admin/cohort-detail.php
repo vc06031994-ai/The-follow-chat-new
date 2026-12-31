@@ -457,13 +457,26 @@ function tfp_admin_cohort_detail_render() {
             <p><?php echo $end_state === 'complete' || $end_state === 'already_ended' ? esc_html__('Cohort channels are archived/locked and student cohort roles have been synchronized.', 'tfp-dashboard') : esc_html__('Cohort was marked for closure, but Discord channel or member synchronization needs attention. Check the cohort Discord provisioning status before proceeding.', 'tfp-dashboard'); ?></p>
           </div>
         <?php endif; ?>
+        <?php if (isset($_GET['discord_provision'])) : $provision_state = sanitize_key(wp_unslash($_GET['discord_provision'])); ?>
+          <div class="notice <?php echo $provision_state === 'ready' ? 'notice-success' : 'notice-warning'; ?>" style="margin:12px 0;padding:10px 14px;">
+            <p><?php echo $provision_state === 'ready' ? esc_html__('Discord cohort role, category, and channels are provisioned.', 'tfp-dashboard') : esc_html__('Discord provisioning did not complete. Review the cohort provisioning error in its WordPress metadata, then retry.', 'tfp-dashboard'); ?></p>
+          </div>
+        <?php endif; ?>
         <header class="tfp-admin-page-header tfp-admin-cohort-detail-header">
           <div class="tfp-admin-cohort-heading"><h1><?php echo esc_html(get_the_title($id)); ?></h1><p><?php echo esc_html($data['course'] ? $data['course']->post_title : __('Course not assigned', 'tfp-dashboard')); ?> · <?php echo esc_html(sprintf(__('Facilitator: %s', 'tfp-dashboard'), $data['facilitator'] ? $data['facilitator']->display_name : '—')); ?> · <?php echo esc_html($data['schedule'] ?: __('Schedule not set', 'tfp-dashboard')); ?></p>
             <div class="tfp-admin-cohort-header-actions">
               <span class="tfp-admin-cohort-live-status"><?php echo esc_html($data['status']); ?></span>
               <a class="tfp-admin-cohort-secondary" href="<?php echo esc_url($edit_url); ?>"><?php esc_html_e('Edit Settings', 'tfp-dashboard'); ?></a>
+              <?php if (!$data['is_ended'] && $data['discord_provision_status'] !== 'ready') : ?>
+                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                  <input type="hidden" name="action" value="tfp_di_provision_cohort">
+                  <input type="hidden" name="cohort_id" value="<?php echo esc_attr($id); ?>">
+                  <?php wp_nonce_field('tfp_di_provision_cohort_' . $id, 'tfp_di_provision_cohort_nonce'); ?>
+                  <button type="submit" class="tfp-admin-cohort-secondary"><?php esc_html_e('Provision Discord', 'tfp-dashboard'); ?></button>
+                </form>
+              <?php endif; ?>
               <?php if ($facilitator_url) : ?><a class="tfp-admin-cohort-primary" href="<?php echo esc_url($facilitator_url); ?>"><?php esc_html_e('Open Facilitator View', 'tfp-dashboard'); ?> <span aria-hidden="true">↗</span></a><?php endif; ?>
-              <?php if (!$data['is_ended'] && $cohort->post_status === 'publish') : ?>
+              <?php if (!$data['is_ended'] && $data['cohort']->post_status === 'publish') : ?>
                 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" onsubmit="return window.confirm('<?php echo esc_js(__('End this cohort and lock its Discord channels as read-only? This will remove current students’ cohort roles and cannot be automatically undone.', 'tfp-dashboard')); ?>');">
                   <input type="hidden" name="action" value="tfp_di_end_cohort">
                   <input type="hidden" name="cohort_id" value="<?php echo esc_attr($id); ?>">
