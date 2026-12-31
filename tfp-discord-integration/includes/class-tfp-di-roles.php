@@ -2,7 +2,7 @@
 /**
  * LMS-driven Discord role synchronization.
  *
- * Only explicitly configured TFP lifecycle and mapped course roles are managed.
+ * Only explicitly configured TFP lifecycle, mapped course and cohort roles are managed.
  * MEE6, language, country, badge and other unrelated server roles are untouched.
  */
 if (!defined('ABSPATH')) exit;
@@ -529,8 +529,12 @@ final class TFP_DI_Roles {
         update_post_meta($cohort_id, '_tfp_di_provisioned_at', current_time('mysql', true));
         delete_post_meta($cohort_id, '_tfp_di_provision_error');
 
-        $member_sync = self::sync_cohort_members($cohort_id);
-        update_post_meta($cohort_id, '_tfp_di_member_sync_failures', absint($member_sync['failed'] ?? 0));
+        $member_sync = array('total' => 0, 'success' => 0, 'failed' => 0, 'not_linked' => 0);
+        if (get_post_meta($cohort_id, '_tfp_di_initial_member_sync_done', true) !== '1') {
+            $member_sync = self::sync_cohort_members($cohort_id);
+            update_post_meta($cohort_id, '_tfp_di_initial_member_sync_done', '1');
+            update_post_meta($cohort_id, '_tfp_di_member_sync_failures', absint($member_sync['failed'] ?? 0));
+        }
         return array('status' => 'ready', 'role_id' => $role_id, 'category_id' => $category_id, 'channels' => $channel_ids, 'member_sync' => $member_sync);
     }
 
