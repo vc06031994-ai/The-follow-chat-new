@@ -75,6 +75,68 @@ final class TFP_DI_Roles {
         return array_values(array_unique(array_filter(array_map('strval', $ids))));
     }
 
+    /**
+     * Return LearnDash course IDs for which the student currently has access.
+     * Role sync uses the access API as the source of truth, not checkout metadata.
+     */
+    public static function active_course_ids($user_id) {
+        $user_id = absint($user_id);
+        if (!$user_id) return array();
+
+        $course_ids = array();
+        if (function_exists('learndash_user_get_enrolled_courses')) {
+            $course_ids = learndash_user_get_enrolled_courses($user_id);
+        } elseif (function_exists('ld_get_mycourses')) {
+            $course_ids = ld_get_mycourses($user_id);
+        }
+
+        if (!is_array($course_ids)) return array();
+
+        $active = array();
+        foreach (array_unique(array_filter(array_map('absint', $course_ids))) as $course_id) {
+            $course = get_post($course_id);
+            if (!$course || $course->post_type !== 'sfwd-courses') continue;
+            if (function_exists('sfwd_lms_has_access') && sfwd_lms_has_access($course_id, $user_id)) {
+                $active[] = $course_id;
+            }
+        }
+        return array_values(array_unique($active));
+    }
+
+    /**
+     * Resolve mapped Discord course roles for a list of active LearnDash IDs.
+     * Public to keep the role-selection logic independently testable.
+     */
+    public static function course_role_ids_for_courses($course_ids) {
+        $map = self::course_role_map();
+        $role_ids = array();
+        foreach (array_unique(array_filter(array_map('absint', (array) $course_ids))) as $course_id) {
+            if (!empty($map[$course_id])) $role_ids[] = (string) $map[$course_id];
+        }
+        return array_values(array_unique($role_ids));
+    }
+
+    /**
+     * Static roles may coexist: Disciple represents any active enrollment,
+     * while Alumni records a completed programme. Facilitator remains distinct.
+     */
+    private static function target_roles($user_id, $active_course_ids) {
+        $user = get_userdata($user_id);
+        if (!$user) return array();
+
+        $roles = self::role_ids();
+        if (in_array('group_leader', (array) $user->roles, true)) {
+            return array('facilitator' => $roles['facilitator']);
+        }
+
+        $target = array();
+        if (!empty($active_course_ids)) $target['disciple'] = $roles['disciple'];
+        if (get_user_meta($user_id, 'tfp_di_58_week_completed', true) === '1') {
+            $target['alumni'] = $roles['alumni'];
+        }
+        return array_filter($target);
+    }
+
     public static function course_completed($data) {
         $user_id = 0;
         $course_id = 0;
@@ -125,56 +187,6 @@ final class TFP_DI_Roles {
         }
     }
 
-    /**
-     * Return true when LearnDash reports at least one currently accessible course.
-     * This intentionally has no fixed course-ID allowlist, so future courses work too.
-     */
-    private static function has_active_course_enrolment($user_id) {
-        $course_ids = array();
-
-        if (function_exists('learndash_user_get_enrolled_courses')) {
-            $course_ids = learndash_user_get_enrolled_courses($user_id);
-        } elseif (function_exists('ld_get_mycourses')) {
-            $course_ids = ld_get_mycourses($user_id);
-        }
-
-        if (!is_array($course_ids)) {
-            $course_ids = array();
-        }
-
-        $course_ids = array_values(array_unique(array_filter(array_map('absint', $course_ids))));
-        foreach ($course_ids as $course_id) {
-            if (function_exists('sfwd_lms_has_access')) {
-                if (sfwd_lms_has_access($course_id, $user_id)) {
-                    return true;
-                }
-            } else {
-                // Without LearnDash's access API, do not grant a role on an unverified enrolment.
-                return false;
-            }
-        }
-
-        return false;
-    }
-
-    private static function target_role($user_id) {
-        $user = get_userdata($user_id);
-        if (!$user) return '';
-
-        // Facilitators are identified by the existing TFP WordPress role.
-        if (in_array('group_leader', (array) $user->roles, true)) {
-            return 'facilitator';
-        }
-
-        // Alumni is reserved for completion of the existing 58-week programme.
-        $completed = get_user_meta($user_id, 'tfp_di_58_week_completed', true) === '1';
-        if ($completed) {
-            return 'alumni';
-        }
-
-        // Any active LearnDash course enrolment qualifies a learner for TFP STUDENT.
-        return self::has_active_course_enrolment($user_id) ? 'disciple' : '';
-    }
 
     public static function sync_user($user_id, $reason = 'manual') {
         $user_id = absint($user_id);
@@ -190,55 +202,96 @@ final class TFP_DI_Roles {
         $settings = self::settings();
         $guild_id = preg_replace('/[^0-9]/', '', (string) ($settings['guild_id'] ?? ''));
         $bot_token = TFP_DI_Crypto::decrypt($settings['bot_token'] ?? '');
-        $roles = self::role_ids();
+        $static_roles = self::role_ids();
 
         if ($guild_id === '' || $bot_token === '') {
             return new WP_Error('tfp_di_not_configured', 'Discord bot credentials or server ID are missing.');
         }
-        if (empty($roles['disciple']) || empty($roles['facilitator']) || empty($roles['alumni'])) {
-            return new WP_Error('tfp_di_role_mapping_missing', 'Save all three Discord role IDs in WordPress → Discord Integration before syncing roles.');
+        if (empty($static_roles['disciple']) || empty($static_roles['facilitator']) || empty($static_roles['alumni'])) {
+            return new WP_Error('tfp_di_role_mapping_missing', 'Save the Disciple, Facilitator and Alumni role IDs in WordPress → Discord Integration before syncing roles.');
         }
 
-        $target = self::target_role($user_id);
-        $base = 'https://discord.com/api/v10/guilds/' . rawurlencode($guild_id) . '/members/' . rawurlencode($discord_id);
-        $results = array();
+        $active_course_ids = self::active_course_ids($user_id);
+        $target_static_roles = self::target_roles($user_id, $active_course_ids);
+        $target_static_ids = array_values(array_unique(array_filter(array_map('strval', $target_static_roles))));
+        $target_course_ids = self::course_role_ids_for_courses($active_course_ids);
+        $course_role_ids = array_values(array_unique(array_map('strval', array_values(self::course_role_map()))));
 
-        // Remove only the three TFP-managed role IDs; all unrelated roles are preserved.
-        foreach ($roles as $key => $role_id) {
-            if ($key === $target) continue;
+        $base = 'https://discord.com/api/v10/guilds/' . rawurlencode($guild_id) . '/members/' . rawurlencode($discord_id);
+        $headers = array('Authorization' => 'Bot ' . $bot_token);
+        $results = array('removed' => array(), 'assigned' => array(), 'course_roles' => array());
+
+        // Remove only TFP's static lifecycle roles that are no longer applicable.
+        // If a role ID is also mapped as a course role, never remove it here.
+        foreach ($static_roles as $key => $role_id) {
+            $role_id = (string) $role_id;
+            if ($role_id === '' || in_array($role_id, $target_static_ids, true) || in_array($role_id, $course_role_ids, true)) {
+                continue;
+            }
+
             $response = wp_remote_request($base . '/roles/' . rawurlencode($role_id), array(
                 'method' => 'DELETE',
                 'timeout' => 20,
-                'headers' => array('Authorization' => 'Bot ' . $bot_token),
+                'headers' => $headers,
             ));
             if (is_wp_error($response)) {
                 return new WP_Error('tfp_di_role_remove_failed', $response->get_error_message());
             }
             $code = (int) wp_remote_retrieve_response_code($response);
             if (!in_array($code, array(204, 404), true)) {
-                return new WP_Error('tfp_di_role_remove_failed', 'Discord returned HTTP ' . $code . ' while removing a managed role.');
+                return new WP_Error('tfp_di_role_remove_failed', 'Discord returned HTTP ' . $code . ' while removing the ' . $key . ' role.');
             }
-            $results[$key] = 'removed_or_absent';
+            $results['removed'][] = $key;
         }
 
-        if ($target !== '') {
-            $response = wp_remote_request($base . '/roles/' . rawurlencode($roles[$target]), array(
+        // Assign the required static roles. Disciple and Alumni can coexist when
+        // the student has an active course and has also completed a programme.
+        foreach ($target_static_ids as $role_id) {
+            $response = wp_remote_request($base . '/roles/' . rawurlencode($role_id), array(
                 'method' => 'PUT',
                 'timeout' => 20,
-                'headers' => array('Authorization' => 'Bot ' . $bot_token),
+                'headers' => $headers,
             ));
             if (is_wp_error($response)) {
                 return new WP_Error('tfp_di_role_assign_failed', $response->get_error_message());
             }
             $code = (int) wp_remote_retrieve_response_code($response);
             if ($code !== 204) {
-                return new WP_Error('tfp_di_role_assign_failed', 'Discord returned HTTP ' . $code . ' while assigning the ' . $target . ' role.');
+                return new WP_Error('tfp_di_role_assign_failed', 'Discord returned HTTP ' . $code . ' while assigning a TFP role.');
             }
-            $results[$target] = 'assigned';
+            $results['assigned'][] = $role_id;
+        }
+
+        // Course-specific roles are additive in this phase. Do not remove any
+        // previously assigned course role here: completed-course retention is
+        // part of the agreed client behaviour and is handled by completion rules.
+        foreach ($target_course_ids as $role_id) {
+            if (in_array($role_id, $target_static_ids, true)) continue;
+            $response = wp_remote_request($base . '/roles/' . rawurlencode($role_id), array(
+                'method' => 'PUT',
+                'timeout' => 20,
+                'headers' => $headers,
+            ));
+            if (is_wp_error($response)) {
+                return new WP_Error('tfp_di_course_role_assign_failed', $response->get_error_message());
+            }
+            $code = (int) wp_remote_retrieve_response_code($response);
+            if ($code !== 204) {
+                return new WP_Error('tfp_di_course_role_assign_failed', 'Discord returned HTTP ' . $code . ' while assigning a course-specific role.');
+            }
+            $results['course_roles'][] = $role_id;
         }
 
         update_user_meta($user_id, 'tfp_di_last_role_sync', current_time('mysql', true));
-        update_user_meta($user_id, 'tfp_di_last_role_sync_status', $target !== '' ? $target : 'no_eligible_role');
-        return array('status' => 'synced', 'role' => $target, 'results' => $results, 'reason' => sanitize_key($reason));
-    }
-}
+        update_user_meta($user_id, 'tfp_di_last_role_sync_status', !empty($target_static_ids) || !empty($target_course_ids) ? 'synced' : 'no_eligible_role');
+        update_user_meta($user_id, 'tfp_di_last_role_sync_reason', sanitize_key($reason));
+
+        return array(
+            'status' => 'synced',
+            'active_course_ids' => $active_course_ids,
+            'static_roles' => array_keys($target_static_roles),
+            'course_role_ids' => $target_course_ids,
+            'results' => $results,
+            'reason' => sanitize_key($reason),
+        );
+    }}
