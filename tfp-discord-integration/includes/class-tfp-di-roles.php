@@ -24,6 +24,9 @@ final class TFP_DI_Roles {
         add_action('save_post_tfp_cohort', array(__CLASS__, 'cohort_saved'), 99, 3);
         add_action('edit_user_profile', array(__CLASS__, 'render_transfer_cohort_section'));
         add_action('edit_user_profile_update', array(__CLASS__, 'handle_transfer_cohort_profile_update'));
+        add_action('added_user_meta', array(__CLASS__, 'user_meta_changed'), 20, 4);
+        add_action('updated_user_meta', array(__CLASS__, 'user_meta_changed'), 20, 4);
+        add_action('deleted_user_meta', array(__CLASS__, 'user_meta_deleted'), 20, 4);
         add_action('admin_post_tfp_di_end_cohort', array(__CLASS__, 'handle_end_cohort'));
     }
 
@@ -286,6 +289,37 @@ final class TFP_DI_Roles {
     public static function user_role_changed($user_id, $role, $old_roles) { self::sync_user($user_id, 'wordpress_role_changed'); }
     public static function user_role_added($user_id, $role) { self::sync_user($user_id, 'wordpress_role_added'); }
     public static function user_role_removed($user_id, $role) { self::sync_user($user_id, 'wordpress_role_removed'); }
+
+    public static function user_meta_changed($meta_id, $user_id, $meta_key, $meta_value) {
+        $user_id = absint($user_id);
+        if (!$user_id) return;
+
+        if ($meta_key === 'tfp_cohort_choice') {
+            self::sync_user($user_id, 'cohort_assignment_changed');
+            return;
+        }
+
+        if ($meta_key === 'tfp_discord_user_id') {
+            self::sync_user($user_id, 'discord_account_linked');
+            $cohorts = get_posts(array(
+                'post_type' => 'tfp_cohort',
+                'post_status' => array('publish', 'private'),
+                'posts_per_page' => -1,
+                'fields' => 'ids',
+            ));
+            foreach ($cohorts as $cohort_id) {
+                if (in_array($user_id, self::cohort_facilitator_user_ids($cohort_id), true)) {
+                    self::sync_cohort_channel_permissions($cohort_id, self::cohort_is_ended($cohort_id));
+                }
+            }
+        }
+    }
+
+    public static function user_meta_deleted($meta_ids, $user_id, $meta_key, $meta_value) {
+        if ($meta_key === 'tfp_cohort_choice') {
+            self::sync_user(absint($user_id), 'cohort_assignment_removed');
+        }
+    }
 
     public static function order_status_changed($order_id) {
         if (!function_exists('wc_get_order')) return;
