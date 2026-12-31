@@ -98,10 +98,22 @@ final class TFP_DI_Roles {
     /** Resolve the bot user ID once per request for private-channel overwrites. */
     private static function bot_user_id() {
         if (self::$bot_user_id_cache !== null) return self::$bot_user_id_cache;
+
+        // Prefer the authenticated bot identity returned by Discord.
         $result = self::discord_request('GET', '/users/@me');
-        self::$bot_user_id_cache = is_wp_error($result)
+        $bot_user_id = is_wp_error($result)
             ? ''
             : preg_replace('/[^0-9]/', '', (string) ($result['body']['id'] ?? ''));
+
+        // A Discord application's client ID is also its bot user ID. Use it as
+        // a safe fallback so private-channel overwrites still include the bot
+        // if the identity lookup is temporarily unavailable.
+        if ($bot_user_id === '') {
+            $settings = self::settings();
+            $bot_user_id = preg_replace('/[^0-9]/', '', (string) ($settings['client_id'] ?? ''));
+        }
+
+        self::$bot_user_id_cache = $bot_user_id;
         return self::$bot_user_id_cache;
     }
 
