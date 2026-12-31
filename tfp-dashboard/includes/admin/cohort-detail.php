@@ -148,7 +148,11 @@ function tfp_admin_cohort_detail_data($cohort_id) {
         'capacity' => function_exists('tfp_cohort_seats_total') ? tfp_cohort_seats_total($cohort->ID) : absint(get_post_meta($cohort->ID, '_seats_total', true)),
         'current_week' => $current_week, 'elapsed_weeks' => $elapsed_weeks,
         'homework_review_rate' => $homework_review_rate, 'alerts' => $alerts,
-        'status' => $cohort->post_status === 'publish' ? __('Active', 'tfp-dashboard') : __('Draft', 'tfp-dashboard'),
+        'is_ended' => function_exists('TFP_DI_Roles') && TFP_DI_Roles::cohort_is_ended($cohort->ID),
+        'discord_provision_status' => (string) get_post_meta($cohort->ID, '_tfp_di_provision_status', true),
+        'status' => (function_exists('TFP_DI_Roles') && TFP_DI_Roles::cohort_is_ended($cohort->ID))
+            ? __('Closed / Archived', 'tfp-dashboard')
+            : ($cohort->post_status === 'publish' ? __('Active', 'tfp-dashboard') : __('Draft', 'tfp-dashboard')),
     ];
 }
 
@@ -448,9 +452,26 @@ function tfp_admin_cohort_detail_render() {
           <?php echo tfp_dashboard_icon('toggle'); ?>
         </button>
         <div class="tfp-admin-breadcrumb"><a href="<?php echo esc_url(function_exists('tfp_admin_dashboard_page_url') ? tfp_admin_dashboard_page_url() : home_url('/admin-dashboard/')); ?>"><?php esc_html_e('Admin', 'tfp-dashboard'); ?></a><b>/</b><a href="<?php echo esc_url(tfp_admin_cohorts_url()); ?>"><?php esc_html_e('Cohorts', 'tfp-dashboard'); ?></a><b>/</b><strong><?php echo esc_html(get_the_title($id)); ?></strong><?php if (in_array($tab, ['roster', 'schedule'], true)) : ?><b>/</b><strong><?php echo esc_html($tab === 'roster' ? __('Roster', 'tfp-dashboard') : __('Schedule', 'tfp-dashboard')); ?></strong><?php endif; ?><?php if ($tab === 'roster') : ?><form class="tfp-admin-cohort-roster-search tfp-admin-cohort-roster-search-top" method="get" action="<?php echo esc_url(tfp_admin_cohort_detail_url($id)); ?>"><input type="hidden" name="tab" value="roster"><label class="screen-reader-text" for="tfp-cohort-roster-search"><?php esc_html_e('Search students', 'tfp-dashboard'); ?></label><input id="tfp-cohort-roster-search" type="search" name="roster_search" value="<?php echo esc_attr($roster_search); ?>" placeholder="<?php esc_attr_e('Search', 'tfp-dashboard'); ?>"><span class="tfp-admin-search-png" aria-hidden="true"><img src="<?php echo esc_url('https://thefollowproject.com/thefollowprojectstaging/wp-content/uploads/2026/11/Note_Search-2.png'); ?>" alt=""></span></form><?php endif; ?><?php if ($tab === 'activity') : ?><b>/</b><strong><?php esc_html_e('Activity', 'tfp-dashboard'); ?></strong><form class="tfp-admin-cohort-top-search" method="get" action="<?php echo esc_url(tfp_admin_cohort_detail_url($id)); ?>"><input type="hidden" name="tab" value="activity"><input type="search" name="activity_search" value="<?php echo esc_attr($activity_search); ?>" placeholder="<?php esc_attr_e('Search', 'tfp-dashboard'); ?>" aria-label="<?php esc_attr_e('Search cohort activity', 'tfp-dashboard'); ?>"><button type="submit" aria-label="<?php esc_attr_e('Search', 'tfp-dashboard'); ?>"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"></circle><path d="m13 13 4 4"></path></svg></button></form><?php endif; ?></div>
+        <?php if (isset($_GET['discord_end'])) : $end_state = sanitize_key(wp_unslash($_GET['discord_end'])); ?>
+          <div class="notice <?php echo $end_state === 'complete' || $end_state === 'already_ended' ? 'notice-success' : 'notice-warning'; ?>" style="margin:12px 0;padding:10px 14px;">
+            <p><?php echo $end_state === 'complete' || $end_state === 'already_ended' ? esc_html__('Cohort channels are archived/locked and student cohort roles have been synchronized.', 'tfp-dashboard') : esc_html__('Cohort was marked for closure, but Discord channel or member synchronization needs attention. Check the cohort Discord provisioning status before proceeding.', 'tfp-dashboard'); ?></p>
+          </div>
+        <?php endif; ?>
         <header class="tfp-admin-page-header tfp-admin-cohort-detail-header">
           <div class="tfp-admin-cohort-heading"><h1><?php echo esc_html(get_the_title($id)); ?></h1><p><?php echo esc_html($data['course'] ? $data['course']->post_title : __('Course not assigned', 'tfp-dashboard')); ?> · <?php echo esc_html(sprintf(__('Facilitator: %s', 'tfp-dashboard'), $data['facilitator'] ? $data['facilitator']->display_name : '—')); ?> · <?php echo esc_html($data['schedule'] ?: __('Schedule not set', 'tfp-dashboard')); ?></p>
-            <div class="tfp-admin-cohort-header-actions"><span class="tfp-admin-cohort-live-status"><?php echo esc_html($data['status']); ?></span><a class="tfp-admin-cohort-secondary" href="<?php echo esc_url(add_query_arg('post', $id, admin_url('post.php')) . '&action=edit'); ?>"><?php esc_html_e('Reassign Facilitator', 'tfp-dashboard'); ?></a><a class="tfp-admin-cohort-secondary" href="<?php echo esc_url($edit_url); ?>"><?php esc_html_e('Edit Settings', 'tfp-dashboard'); ?></a><?php if ($facilitator_url) : ?><a class="tfp-admin-cohort-primary" href="<?php echo esc_url($facilitator_url); ?>"><?php esc_html_e('Open Facilitator View', 'tfp-dashboard'); ?> <span aria-hidden="true">↗</span></a><?php endif; ?></div>
+            <div class="tfp-admin-cohort-header-actions">
+              <span class="tfp-admin-cohort-live-status"><?php echo esc_html($data['status']); ?></span>
+              <a class="tfp-admin-cohort-secondary" href="<?php echo esc_url($edit_url); ?>"><?php esc_html_e('Edit Settings', 'tfp-dashboard'); ?></a>
+              <?php if ($facilitator_url) : ?><a class="tfp-admin-cohort-primary" href="<?php echo esc_url($facilitator_url); ?>"><?php esc_html_e('Open Facilitator View', 'tfp-dashboard'); ?> <span aria-hidden="true">↗</span></a><?php endif; ?>
+              <?php if (!$data['is_ended'] && $cohort->post_status === 'publish') : ?>
+                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" onsubmit="return window.confirm('<?php echo esc_js(__('End this cohort and lock its Discord channels as read-only? This will remove current students’ cohort roles and cannot be automatically undone.', 'tfp-dashboard')); ?>');">
+                  <input type="hidden" name="action" value="tfp_di_end_cohort">
+                  <input type="hidden" name="cohort_id" value="<?php echo esc_attr($id); ?>">
+                  <?php wp_nonce_field('tfp_di_end_cohort_' . $id, 'tfp_di_end_cohort_nonce'); ?>
+                  <button type="submit" class="tfp-admin-cohort-secondary"><?php esc_html_e('End Cohort', 'tfp-dashboard'); ?></button>
+                </form>
+              <?php endif; ?>
+            </div>
           </div><a class="tfp-admin-cohort-add-student" href="<?php echo esc_url($add_student_url); ?>"><span aria-hidden="true">＋</span><?php esc_html_e('Add Student', 'tfp-dashboard'); ?></a>
         </header>
         <main class="tfp-admin-content tfp-admin-cohort-detail-content">
