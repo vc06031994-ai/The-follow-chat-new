@@ -294,4 +294,5 @@ final class TFP_DI_Roles {
             'results' => $results,
             'reason' => sanitize_key($reason),
         );
-    }}
+    }
+}
