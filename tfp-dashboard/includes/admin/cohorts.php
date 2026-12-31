@@ -27,13 +27,16 @@ function tfp_admin_cohorts_get_records() {
     $search = isset($_GET['cohort_search']) ? sanitize_text_field(wp_unslash($_GET['cohort_search'])) : '';
     $course_id = isset($_GET['cohort_course']) ? absint($_GET['cohort_course']) : 0;
     $status = isset($_GET['cohort_status']) ? sanitize_key(wp_unslash($_GET['cohort_status'])) : '';
-    $post_status = $status === 'active' ? ['publish'] : ($status === 'draft' ? ['draft'] : ['publish', 'draft']);
+    $post_status = in_array($status, ['active', 'closed'], true) ? ['publish'] : ($status === 'draft' ? ['draft'] : ['publish', 'draft']);
     $args = ['post_type' => 'tfp_cohort', 'post_status' => $post_status, 'posts_per_page' => -1, 'orderby' => 'date', 'order' => 'DESC', 's' => $search];
     if ($course_id) {
         $args['meta_query'] = [['key' => '_related_course', 'value' => $course_id, 'compare' => '=', 'type' => 'NUMERIC']];
     }
     $records = [];
     foreach (get_posts($args) as $cohort) {
+        $is_closed = (bool) get_post_meta($cohort->ID, '_tfp_di_cohort_ended_at', true);
+        if ($status === 'closed' && !$is_closed) continue;
+        if ($status === 'active' && $is_closed) continue;
         $related_course = absint(get_post_meta($cohort->ID, '_related_course', true));
         $facilitator_id = function_exists('tfp_cohort_get_facilitator_user_id') ? absint(tfp_cohort_get_facilitator_user_id($cohort->ID)) : 0;
         $facilitator_user = $facilitator_id ? get_userdata($facilitator_id) : false;
@@ -47,7 +50,7 @@ function tfp_admin_cohorts_get_records() {
             'students' => (int) $students, 'capacity' => (int) $seat_capacity,
             'date' => (string) get_post_meta($cohort->ID, '_start_date', true),
             'meeting' => (string) get_post_meta($cohort->ID, '_schedule_text', true),
-            'status' => $cohort->post_status === 'publish' ? 'active' : 'draft',
+            'status' => $is_closed ? 'closed' : ($cohort->post_status === 'publish' ? 'active' : 'draft'),
             'edit_url' => get_edit_post_link($cohort->ID, 'raw'),
             'course_url' => $related_course ? get_edit_post_link($related_course, 'raw') : '',
         ];
@@ -66,6 +69,7 @@ function tfp_admin_cohorts_render() {
     $courses = get_posts(['post_type' => 'sfwd-courses', 'post_status' => 'publish', 'posts_per_page' => -1, 'orderby' => 'title', 'order' => 'ASC']);
     $active = array_values(array_filter($data['records'], function ($r) { return $r['status'] === 'active'; }));
     $drafts = array_values(array_filter($data['records'], function ($r) { return $r['status'] === 'draft'; }));
+    $closed = array_values(array_filter($data['records'], function ($r) { return $r['status'] === 'closed'; }));
     $nav = function_exists('tfp_admin_dashboard_nav_items') ? tfp_admin_dashboard_nav_items() : [];
     foreach ($nav as &$item) {
         $item['active'] = ($item['slug'] ?? '') === 'cohorts';
@@ -94,11 +98,11 @@ function tfp_admin_cohorts_render() {
         <main class="tfp-admin-content tfp-admin-cohorts-content">
           <form class="tfp-admin-cohorts-filters" method="get" action="<?php echo esc_url(tfp_admin_cohorts_url()); ?>">
             <label class="screen-reader-text" for="tfp-cohort-course"><?php esc_html_e('Filter by course', 'tfp-dashboard'); ?></label><select id="tfp-cohort-course" name="cohort_course"><option value="0"><?php esc_html_e('All Courses', 'tfp-dashboard'); ?></option><?php foreach ($courses as $course) : ?><option value="<?php echo esc_attr($course->ID); ?>" <?php selected($data['course'], $course->ID); ?>><?php echo esc_html($course->post_title); ?></option><?php endforeach; ?></select>
-            <label class="screen-reader-text" for="tfp-cohort-status"><?php esc_html_e('Filter by status', 'tfp-dashboard'); ?></label><select id="tfp-cohort-status" name="cohort_status"><option value=""><?php esc_html_e('All Statuses', 'tfp-dashboard'); ?></option><option value="active" <?php selected($data['status'], 'active'); ?>><?php esc_html_e('Active', 'tfp-dashboard'); ?></option><option value="draft" <?php selected($data['status'], 'draft'); ?>><?php esc_html_e('Draft', 'tfp-dashboard'); ?></option></select>
+            <label class="screen-reader-text" for="tfp-cohort-status"><?php esc_html_e('Filter by status', 'tfp-dashboard'); ?></label><select id="tfp-cohort-status" name="cohort_status"><option value=""><?php esc_html_e('All Statuses', 'tfp-dashboard'); ?></option><option value="active" <?php selected($data['status'], 'active'); ?>><?php esc_html_e('Active', 'tfp-dashboard'); ?></option><option value="draft" <?php selected($data['status'], 'draft'); ?>><?php esc_html_e('Draft', 'tfp-dashboard'); ?></option><option value="closed" <?php selected($data['status'], 'closed'); ?>><?php esc_html_e('Closed', 'tfp-dashboard'); ?></option></select>
             <label class="tfp-admin-cohorts-search"><span class="tfp-admin-search-png" aria-hidden="true"><img src="<?php echo esc_url('https://thefollowproject.com/thefollowprojectstaging/wp-content/uploads/2026/11/Note_Search-2.png'); ?>" alt=""></span><input type="search" name="cohort_search" value="<?php echo esc_attr($data['search']); ?>" placeholder="<?php esc_attr_e('Search Name or Cohort', 'tfp-dashboard'); ?>"></label><button class="tfp-admin-cohorts-filter-submit" type="submit"><?php esc_html_e('Apply', 'tfp-dashboard'); ?></button>
           </form>
           <?php
-          $table = function ($heading, $rows, $draft = false) { ?>
+          $table = function ($heading, $rows, $draft = false, $closed = false) { ?>
             <section class="tfp-admin-cohorts-panel"><h2><?php echo esc_html($heading); ?></h2><div class="tfp-admin-cohorts-table-wrap tfp-dash-table-wrap"><table class="tfp-admin-cohorts-table tfp-dash-table">
               <colgroup><col class="tfp-col-name"><col class="tfp-col-facilitator"><col class="tfp-col-students"><col class="tfp-col-date"><col class="tfp-col-meeting"><col class="tfp-col-status"><col class="tfp-col-actions"></colgroup>
               <thead><tr><th><?php esc_html_e('Cohort Name', 'tfp-dashboard'); ?></th><th><?php esc_html_e('Facilitator', 'tfp-dashboard'); ?></th><th><?php esc_html_e('Students', 'tfp-dashboard'); ?></th><th><?php esc_html_e('Start Date', 'tfp-dashboard'); ?></th><th><?php esc_html_e('Meeting', 'tfp-dashboard'); ?></th><th><?php esc_html_e('Status', 'tfp-dashboard'); ?></th><th><span class="screen-reader-text"><?php esc_html_e('Actions', 'tfp-dashboard'); ?></span></th></tr></thead><tbody>
@@ -106,13 +110,14 @@ function tfp_admin_cohorts_render() {
                 <td data-label="<?php esc_attr_e('Cohort Name', 'tfp-dashboard'); ?>"><strong><?php echo esc_html($row['name']); ?></strong><small><?php echo esc_html($row['course']); ?></small></td>
                 <td data-label="<?php esc_attr_e('Facilitator', 'tfp-dashboard'); ?>"><?php echo esc_html($row['facilitator']); ?></td><td data-label="<?php esc_attr_e('Students', 'tfp-dashboard'); ?>"><?php echo esc_html(number_format_i18n($row['students']) . ($row['capacity'] > 0 ? '/' . number_format_i18n($row['capacity']) : '')); ?></td>
                 <td data-label="<?php esc_attr_e('Start Date', 'tfp-dashboard'); ?>"><?php echo $row['date'] && strtotime($row['date']) ? esc_html(date_i18n('M j', strtotime($row['date']))) : '—'; ?></td><td data-label="<?php esc_attr_e('Meeting', 'tfp-dashboard'); ?>"><?php echo esc_html($row['meeting'] ?: '—'); ?></td>
-                <td data-label="<?php esc_attr_e('Status', 'tfp-dashboard'); ?>"><span class="tfp-admin-cohort-status <?php echo $draft ? 'is-draft' : 'is-active'; ?>"><?php echo $draft ? esc_html__('Draft', 'tfp-dashboard') : esc_html__('Active', 'tfp-dashboard'); ?></span></td>
+                <td data-label="<?php esc_attr_e('Status', 'tfp-dashboard'); ?>"><span class="tfp-admin-cohort-status <?php echo $closed ? 'is-closed' : ($draft ? 'is-draft' : 'is-active'); ?>"><?php echo $closed ? esc_html__('Closed', 'tfp-dashboard') : ($draft ? esc_html__('Draft', 'tfp-dashboard') : esc_html__('Active', 'tfp-dashboard')); ?></span></td>
                 <td data-label="<?php esc_attr_e('Actions', 'tfp-dashboard'); ?>" class="tfp-admin-cohort-actions"><?php if ($draft) : ?><a class="tfp-admin-cohort-btn is-outline" href="<?php echo esc_url($row['edit_url']); ?>"><?php esc_html_e('Edit', 'tfp-dashboard'); ?></a><?php else : ?><a class="tfp-admin-cohort-btn is-primary" href="<?php echo esc_url(tfp_admin_cohort_detail_url($row['id'])); ?>"><?php esc_html_e('View', 'tfp-dashboard'); ?></a><?php if ($row['course_url']) : ?><a class="tfp-admin-cohort-btn is-outline" href="<?php echo esc_url($row['course_url']); ?>" title="<?php esc_attr_e('Open linked course editor', 'tfp-dashboard'); ?>"><?php esc_html_e('View', 'tfp-dashboard'); ?></a><?php endif; ?><?php endif; ?></td>
               </tr><?php endforeach; else : ?><tr><td colspan="7" class="tfp-admin-cohorts-empty"><?php esc_html_e('No cohorts found.', 'tfp-dashboard'); ?></td></tr><?php endif; ?>
             </tbody></table></div></section>
           <?php };
           $table(__('Active Cohorts', 'tfp-dashboard'), $active);
           $table(__('Draft Cohorts', 'tfp-dashboard'), $drafts, true);
+          $table(__('Closed / Archived Cohorts', 'tfp-dashboard'), $closed, false, true);
           ?>
         </main>
       </div>
