@@ -398,8 +398,16 @@ final class TFP_DI_Roles {
         $raw = wp_remote_retrieve_body($response);
         $decoded = $raw !== '' ? json_decode($raw, true) : array();
         if ($code < 200 || $code >= 300) {
-            $message = is_array($decoded) && !empty($decoded['message']) ? $decoded['message'] : ('Discord returned HTTP ' . $code . '.');
-            return new WP_Error('tfp_di_api_error', $message, array('status' => $code, 'path' => $path));
+            $discord_code = is_array($decoded) && isset($decoded['code']) ? (string) $decoded['code'] : '';
+            $discord_message = is_array($decoded) && !empty($decoded['message']) ? (string) $decoded['message'] : 'Unknown Discord API error';
+            $message = 'Discord API ' . $code . ($discord_code !== '' ? ' (code ' . $discord_code . ')' : '') . ' at ' . $path . ': ' . $discord_message;
+            return new WP_Error('tfp_di_api_error', $message, array(
+                'status' => $code,
+                'discord_code' => $discord_code,
+                'discord_message' => $discord_message,
+                'path' => $path,
+                'response' => is_array($decoded) ? $decoded : array(),
+            ));
         }
         return array('status' => $code, 'body' => is_array($decoded) ? $decoded : array());
     }
