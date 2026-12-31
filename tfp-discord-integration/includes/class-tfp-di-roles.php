@@ -393,6 +393,16 @@ final class TFP_DI_Roles {
         if ($guild_id !== '') {
             $overwrites[] = array('id' => $guild_id, 'type' => 0, 'allow' => '0', 'deny' => $view);
         }
+
+        // Prevent global Disciple, Alumni, Facilitator, course and other
+        // cohort roles from exposing every private cohort. Per-user facilitator
+        // overwrites below grant access only to their specifically assigned cohort.
+        foreach (self::managed_role_ids() as $managed_role_id) {
+            $managed_role_id = (string) $managed_role_id;
+            if ($managed_role_id === '' || $managed_role_id === $cohort_role || $managed_role_id === $admin_role) continue;
+            $overwrites[] = array('id' => $managed_role_id, 'type' => 0, 'allow' => '0', 'deny' => $view);
+        }
+
         if ($cohort_role !== '') {
             $overwrites[] = array(
                 'id' => $cohort_role,
