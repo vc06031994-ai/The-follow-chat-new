@@ -10,6 +10,7 @@ if (!defined('ABSPATH')) exit;
 final class TFP_DI_Roles {
     const DISCIPLE_COURSE_ID = 1659;
     private static $suppress_cohort_meta_sync = false;
+    private static $bot_user_id_cache = null;
 
     public static function boot() {
         add_action('learndash_course_completed', array(__CLASS__, 'course_completed'), 20, 1);
@@ -92,6 +93,16 @@ final class TFP_DI_Roles {
     private static function admin_role_id() {
         $settings = self::settings();
         return preg_replace('/[^0-9]/', '', (string) ($settings['admin_role_id'] ?? ''));
+    }
+
+    /** Resolve the bot user ID once per request for private-channel overwrites. */
+    private static function bot_user_id() {
+        if (self::$bot_user_id_cache !== null) return self::$bot_user_id_cache;
+        $result = self::discord_request('GET', '/users/@me');
+        self::$bot_user_id_cache = is_wp_error($result)
+            ? ''
+            : preg_replace('/[^0-9]/', '', (string) ($result['body']['id'] ?? ''));
+        return self::$bot_user_id_cache;
     }
 
     public static function cohort_role_id($cohort_id) {
@@ -381,45 +392,60 @@ final class TFP_DI_Roles {
         return array('status' => $code, 'body' => is_array($decoded) ? $decoded : array());
     }
 
-    private static function permission_overwrites($cohort_id, $read_only = false) {
+    private static function permission_overwrites($cohort_id, $read_only = false, $facilitator_only = false) {
         $guild_id = preg_replace('/[^0-9]/', '', (string) (self::settings()['guild_id'] ?? ''));
         $cohort_role = self::cohort_role_id($cohort_id);
         $admin_role = self::admin_role_id();
+        $bot_user_id = self::bot_user_id();
+
+        // Discord permissions: View Channel, Send Messages, Read History,
+        // Connect and Speak. The bot also receives an explicit member overwrite
+        // because @everyone is denied View Channel on every private category.
         $view = '1024';
         $send = '2048';
         $history = '65536';
-        $full = '68608';
+        $connect = '1048576';
+        $speak = '2097152';
+        $full = '3214336';
         $read = '66560';
+        $read_only_deny = '3147776';
         $overwrites = array();
 
-        // Hide private cohort channels from the whole server by default.
         if ($guild_id !== '') {
             $overwrites[] = array('id' => $guild_id, 'type' => 0, 'allow' => '0', 'deny' => $view);
         }
 
-        // Prevent global Disciple, Alumni, Facilitator, course and other
-        // cohort roles from exposing every private cohort. Per-user facilitator
-        // overwrites below grant access only to their specifically assigned cohort.
+        // Explicitly retain bot visibility and channel management access.
+        if ($bot_user_id !== '') {
+            $overwrites[] = array('id' => $bot_user_id, 'type' => 1, 'allow' => $full, 'deny' => '0');
+        }
+
+        // Global lifecycle/course roles must not expose unrelated cohorts.
         foreach (self::managed_role_ids() as $managed_role_id) {
             $managed_role_id = (string) $managed_role_id;
             if ($managed_role_id === '' || $managed_role_id === $cohort_role || $managed_role_id === $admin_role) continue;
             $overwrites[] = array('id' => $managed_role_id, 'type' => 0, 'allow' => '0', 'deny' => $view);
         }
 
-        if ($cohort_role !== '') {
+        if (!$facilitator_only && $cohort_role !== '') {
             $overwrites[] = array(
                 'id' => $cohort_role,
                 'type' => 0,
                 'allow' => $read_only ? $read : $full,
-                'deny' => $read_only ? $send : '0',
+                'deny' => $read_only ? $read_only_deny : '0',
             );
         }
+
         if ($admin_role !== '') {
-            $overwrites[] = array('id' => $admin_role, 'type' => 0, 'allow' => $full, 'deny' => '0');
+            $overwrites[] = array(
+                'id' => $admin_role,
+                'type' => 0,
+                'allow' => $read_only ? $read : $full,
+                'deny' => $read_only ? $read_only_deny : '0',
+            );
         }
 
-        // Facilitators receive access individually; the global Facilitator role
-        // is deliberately not used because that would expose every cohort.
+        // Facilitators receive access individually, not via a global role.
         foreach (self::cohort_facilitator_user_ids($cohort_id) as $wp_user_id) {
             $discord_id = preg_replace('/[^0-9]/', '', (string) get_user_meta($wp_user_id, 'tfp_discord_user_id', true));
             if ($discord_id === '') continue;
@@ -427,15 +453,15 @@ final class TFP_DI_Roles {
                 'id' => $discord_id,
                 'type' => 1,
                 'allow' => $read_only ? $read : $full,
-                'deny' => $read_only ? $send : '0',
+                'deny' => $read_only ? $read_only_deny : '0',
             );
         }
 
         return $overwrites;
     }
-
     /**
-     * Create one cohort role, one private category and its three text channels.
+     * Create one cohort role, one private category, a meeting voice room,
+     * a group chat text channel and a facilitator-only 1:1 voice room.
      * IDs are persisted immediately so a retry resumes rather than duplicating.
      */
     public static function provision_cohort($cohort_id) {
@@ -499,19 +525,34 @@ final class TFP_DI_Roles {
             update_post_meta($cohort_id, '_tfp_di_category_id', $category_id);
         }
 
-        $channel_names = array('general' => 'general', 'announcements' => 'announcements', 'resources' => 'resources');
+        // The private category denies @everyone. Apply the explicit bot-user
+        // overwrite before trying to create child channels beneath it.
+        $category_access = self::discord_request('PATCH', '/channels/' . rawurlencode($category_id), array(
+            'permission_overwrites' => self::permission_overwrites($cohort_id, false),
+        ));
+        if (is_wp_error($category_access)) {
+            update_post_meta($cohort_id, '_tfp_di_provision_status', 'failed');
+            update_post_meta($cohort_id, '_tfp_di_provision_error', $category_access->get_error_message());
+            return $category_access;
+        }
+
+        $channel_specs = array(
+            'meeting_room' => array('name' => 'meeting-room', 'type' => 2, 'facilitator_only' => false),
+            'group_chat' => array('name' => 'group-chat', 'type' => 0, 'facilitator_only' => false),
+            'facilitator_1to1' => array('name' => 'facilitator-1-to-1', 'type' => 2, 'facilitator_only' => true),
+        );
         $channel_ids = get_post_meta($cohort_id, '_tfp_di_channel_ids', true);
         if (!is_array($channel_ids)) $channel_ids = array();
 
-        foreach ($channel_names as $key => $channel_name) {
+        foreach ($channel_specs as $key => $spec) {
             $existing = preg_replace('/[^0-9]/', '', (string) ($channel_ids[$key] ?? ''));
             if ($existing !== '') continue;
 
             $channel = self::discord_request('POST', '/guilds/' . rawurlencode((string) (self::settings()['guild_id'] ?? '')) . '/channels', array(
-                'name' => $channel_name,
-                'type' => 0,
+                'name' => $spec['name'],
+                'type' => (int) $spec['type'],
                 'parent_id' => $category_id,
-                'permission_overwrites' => self::permission_overwrites($cohort_id, false),
+                'permission_overwrites' => self::permission_overwrites($cohort_id, false, !empty($spec['facilitator_only'])),
             ));
             if (is_wp_error($channel)) {
                 update_post_meta($cohort_id, '_tfp_di_channel_ids', $channel_ids);
@@ -521,7 +562,7 @@ final class TFP_DI_Roles {
             }
             $channel_id = preg_replace('/[^0-9]/', '', (string) ($channel['body']['id'] ?? ''));
             if ($channel_id === '') {
-                $error = new WP_Error('tfp_di_channel_create_invalid', 'Discord did not return the ID for the ' . $channel_name . ' channel.');
+                $error = new WP_Error('tfp_di_channel_create_invalid', 'Discord did not return the ID for the ' . $spec['name'] . ' channel.');
                 update_post_meta($cohort_id, '_tfp_di_channel_ids', $channel_ids);
                 update_post_meta($cohort_id, '_tfp_di_provision_status', 'failed');
                 update_post_meta($cohort_id, '_tfp_di_provision_error', $error->get_error_message());
@@ -580,13 +621,15 @@ final class TFP_DI_Roles {
         if (!is_array($channel_ids)) $channel_ids = array();
 
         if ($category_id !== '') {
-            $result = self::discord_request('PATCH', '/channels/' . rawurlencode($category_id), array('permission_overwrites' => $overwrites));
+            $result = self::discord_request('PATCH', '/channels/' . rawurlencode($category_id), array('permission_overwrites' => self::permission_overwrites($cohort_id, $read_only, false)));
             if (is_wp_error($result)) return $result;
         }
-        foreach ($channel_ids as $channel_id) {
+        $facilitator_only_keys = array('facilitator_1to1');
+        foreach ($channel_ids as $key => $channel_id) {
             $channel_id = preg_replace('/[^0-9]/', '', (string) $channel_id);
             if ($channel_id === '') continue;
-            $result = self::discord_request('PATCH', '/channels/' . rawurlencode($channel_id), array('permission_overwrites' => $overwrites));
+            $channel_overwrites = self::permission_overwrites($cohort_id, $read_only, in_array($key, $facilitator_only_keys, true));
+            $result = self::discord_request('PATCH', '/channels/' . rawurlencode($channel_id), array('permission_overwrites' => $channel_overwrites));
             if (is_wp_error($result)) return $result;
         }
         return array('status' => 'synced', 'read_only' => (bool) $read_only);
