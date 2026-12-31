@@ -9,6 +9,7 @@ if (!defined('ABSPATH')) exit;
 
 final class TFP_DI_Roles {
     const DISCIPLE_COURSE_ID = 1659;
+    private static $suppress_cohort_meta_sync = false;
 
     public static function boot() {
         add_action('learndash_course_completed', array(__CLASS__, 'course_completed'), 20, 1);
@@ -296,7 +297,9 @@ final class TFP_DI_Roles {
         if (!$user_id) return;
 
         if ($meta_key === 'tfp_cohort_choice') {
-            self::sync_user($user_id, 'cohort_assignment_changed');
+            if (!self::$suppress_cohort_meta_sync) {
+                self::sync_user($user_id, 'cohort_assignment_changed');
+            }
             return;
         }
 
@@ -741,7 +744,9 @@ final class TFP_DI_Roles {
             return;
         }
 
+        self::$suppress_cohort_meta_sync = true;
         update_user_meta($user_id, 'tfp_cohort_choice', $new_cohort_id);
+        self::$suppress_cohort_meta_sync = false;
         if (function_exists('tfp_cohort_flush_seats_cache')) {
             if ($old_cohort_id) tfp_cohort_flush_seats_cache($old_cohort_id);
             tfp_cohort_flush_seats_cache($new_cohort_id);
