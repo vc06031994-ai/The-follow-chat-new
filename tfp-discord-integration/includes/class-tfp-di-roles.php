@@ -204,7 +204,7 @@ final class TFP_DI_Roles {
         if (!$user) return array();
 
         $roles = self::role_ids();
-        if (in_array('group_leader', (array) $user->roles, true)) {
+        if (array_intersect(array('group_leader', 'facilitator'), (array) $user->roles)) {
             return array('facilitator' => $roles['facilitator']);
         }
 
@@ -519,7 +519,31 @@ final class TFP_DI_Roles {
         update_post_meta($cohort_id, '_tfp_di_provision_status', 'ready');
         update_post_meta($cohort_id, '_tfp_di_provisioned_at', current_time('mysql', true));
         delete_post_meta($cohort_id, '_tfp_di_provision_error');
-        return array('status' => 'ready', 'role_id' => $role_id, 'category_id' => $category_id, 'channels' => $channel_ids);
+
+        $member_sync = self::sync_cohort_members($cohort_id);
+        update_post_meta($cohort_id, '_tfp_di_member_sync_failures', absint($member_sync['failed'] ?? 0));
+        return array('status' => 'ready', 'role_id' => $role_id, 'category_id' => $category_id, 'channels' => $channel_ids, 'member_sync' => $member_sync);
+    }
+
+    /** Synchronize every student already assigned to a newly provisioned cohort. */
+    public static function sync_cohort_members($cohort_id) {
+        $cohort_id = absint($cohort_id);
+        $student_ids = get_users(array(
+            'meta_key' => 'tfp_cohort_choice',
+            'meta_value' => $cohort_id,
+            'fields' => 'ID',
+            'number' => -1,
+        ));
+        $success = 0;
+        $failed = 0;
+        $not_linked = 0;
+        foreach ($student_ids as $student_id) {
+            $result = self::sync_user($student_id, 'cohort_provisioned');
+            if (is_wp_error($result)) $failed++;
+            elseif (($result['status'] ?? '') === 'not_linked') $not_linked++;
+            else $success++;
+        }
+        return array('total' => count($student_ids), 'success' => $success, 'failed' => $failed, 'not_linked' => $not_linked);
     }
 
     public static function sync_cohort_channel_permissions($cohort_id, $read_only = false) {
