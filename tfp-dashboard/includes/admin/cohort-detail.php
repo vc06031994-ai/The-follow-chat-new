@@ -148,9 +148,9 @@ function tfp_admin_cohort_detail_data($cohort_id) {
         'capacity' => function_exists('tfp_cohort_seats_total') ? tfp_cohort_seats_total($cohort->ID) : absint(get_post_meta($cohort->ID, '_seats_total', true)),
         'current_week' => $current_week, 'elapsed_weeks' => $elapsed_weeks,
         'homework_review_rate' => $homework_review_rate, 'alerts' => $alerts,
-        'is_ended' => function_exists('TFP_DI_Roles') && TFP_DI_Roles::cohort_is_ended($cohort->ID),
+        'is_ended' => class_exists('TFP_DI_Roles') && TFP_DI_Roles::cohort_is_ended($cohort->ID),
         'discord_provision_status' => (string) get_post_meta($cohort->ID, '_tfp_di_provision_status', true),
-        'status' => (function_exists('TFP_DI_Roles') && TFP_DI_Roles::cohort_is_ended($cohort->ID))
+        'status' => (class_exists('TFP_DI_Roles') && TFP_DI_Roles::cohort_is_ended($cohort->ID))
             ? __('Closed / Archived', 'tfp-dashboard')
             : ($cohort->post_status === 'publish' ? __('Active', 'tfp-dashboard') : __('Draft', 'tfp-dashboard')),
     ];
