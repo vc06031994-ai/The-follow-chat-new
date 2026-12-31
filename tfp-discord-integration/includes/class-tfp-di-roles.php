@@ -21,6 +21,10 @@ final class TFP_DI_Roles {
         add_action('set_user_role', array(__CLASS__, 'user_role_changed'), 20, 3);
         add_action('add_user_role', array(__CLASS__, 'user_role_added'), 20, 2);
         add_action('remove_user_role', array(__CLASS__, 'user_role_removed'), 20, 2);
+        add_action('save_post_tfp_cohort', array(__CLASS__, 'cohort_saved'), 99, 3);
+        add_action('edit_user_profile', array(__CLASS__, 'render_transfer_cohort_section'));
+        add_action('edit_user_profile_update', array(__CLASS__, 'handle_transfer_cohort_profile_update'));
+        add_action('admin_post_tfp_di_end_cohort', array(__CLASS__, 'handle_end_cohort'));
     }
 
     private static function settings() {
@@ -64,7 +68,55 @@ final class TFP_DI_Roles {
     /** Return TFP cohort post ID => Discord role ID mappings. */
     public static function cohort_role_map() {
         $settings = self::settings();
-        return self::parse_role_map($settings['cohort_role_ids'] ?? '');
+        $map = self::parse_role_map($settings['cohort_role_ids'] ?? '');
+        $cohorts = get_posts(array(
+            'post_type' => 'tfp_cohort',
+            'post_status' => array('publish', 'private', 'draft'),
+            'posts_per_page' => -1,
+            'fields' => 'ids',
+            'meta_query' => array(array('key' => '_tfp_di_cohort_role_id', 'compare' => 'EXISTS')),
+        ));
+        foreach ($cohorts as $cohort_id) {
+            $role_id = preg_replace('/[^0-9]/', '', (string) get_post_meta($cohort_id, '_tfp_di_cohort_role_id', true));
+            if ($role_id !== '') $map[absint($cohort_id)] = $role_id;
+        }
+        return $map;
+    }
+
+    /** Discord administrator role configured for all cohort channels. */
+    private static function admin_role_id() {
+        $settings = self::settings();
+        return preg_replace('/[^0-9]/', '', (string) ($settings['admin_role_id'] ?? ''));
+    }
+
+    public static function cohort_role_id($cohort_id) {
+        $cohort_id = absint($cohort_id);
+        $mapped = self::cohort_role_map();
+        return (string) ($mapped[$cohort_id] ?? '');
+    }
+
+    public static function cohort_is_ended($cohort_id) {
+        return (bool) get_post_meta(absint($cohort_id), '_tfp_di_cohort_ended_at', true);
+    }
+
+    public static function cohort_facilitator_user_ids($cohort_id) {
+        $ids = get_post_meta(absint($cohort_id), '_tfp_facilitator_user_ids', true);
+        if (!is_array($ids)) $ids = array();
+        $single = absint(get_post_meta(absint($cohort_id), '_facilitator_user_id', true));
+        if ($single) $ids[] = $single;
+        return array_values(array_unique(array_filter(array_map('absint', $ids))));
+    }
+
+    public static function active_cohort_id_for_user($user_id, $active_course_ids = null) {
+        $user_id = absint($user_id);
+        $cohort_id = absint(get_user_meta($user_id, 'tfp_cohort_choice', true));
+        if (!$user_id || !$cohort_id || self::cohort_is_ended($cohort_id)) return 0;
+        $cohort = get_post($cohort_id);
+        if (!$cohort || $cohort->post_type !== 'tfp_cohort' || $cohort->post_status !== 'publish') return 0;
+        $course_id = absint(get_post_meta($cohort_id, '_related_course', true));
+        if (!$course_id) return 0;
+        if (!is_array($active_course_ids)) $active_course_ids = self::active_course_ids($user_id);
+        return in_array($course_id, $active_course_ids, true) ? $cohort_id : 0;
     }
 
     /** Return all explicitly configured TFP role IDs, including dynamic mappings. */
@@ -247,6 +299,359 @@ final class TFP_DI_Roles {
     }
 
 
+
+    /**
+     * Make an authenticated Discord API request. JSON responses are returned
+     * as [status, body]; non-success responses become WP_Error values.
+     */
+    private static function discord_request($method, $path, $body = null) {
+        $settings = self::settings();
+        $guild_id = preg_replace('/[^0-9]/', '', (string) ($settings['guild_id'] ?? ''));
+        $token = TFP_DI_Crypto::decrypt($settings['bot_token'] ?? '');
+        if ($guild_id === '' || $token === '') {
+            return new WP_Error('tfp_di_not_configured', 'Discord bot token or server ID is missing.');
+        }
+
+        $args = array(
+            'method' => strtoupper((string) $method),
+            'timeout' => 25,
+            'headers' => array(
+                'Authorization' => 'Bot ' . $token,
+                'Content-Type' => 'application/json',
+            ),
+        );
+        if ($body !== null) $args['body'] = wp_json_encode($body);
+
+        $response = wp_remote_request('https://discord.com/api/v10' . $path, $args);
+        if (is_wp_error($response)) return $response;
+
+        $code = (int) wp_remote_retrieve_response_code($response);
+        $raw = wp_remote_retrieve_body($response);
+        $decoded = $raw !== '' ? json_decode($raw, true) : array();
+        if ($code < 200 || $code >= 300) {
+            $message = is_array($decoded) && !empty($decoded['message']) ? $decoded['message'] : ('Discord returned HTTP ' . $code . '.');
+            return new WP_Error('tfp_di_api_error', $message, array('status' => $code, 'path' => $path));
+        }
+        return array('status' => $code, 'body' => is_array($decoded) ? $decoded : array());
+    }
+
+    private static function permission_overwrites($cohort_id, $read_only = false) {
+        $guild_id = preg_replace('/[^0-9]/', '', (string) (self::settings()['guild_id'] ?? ''));
+        $cohort_role = self::cohort_role_id($cohort_id);
+        $admin_role = self::admin_role_id();
+        $view = '1024';
+        $send = '2048';
+        $history = '65536';
+        $full = '68608';
+        $read = '66560';
+        $overwrites = array();
+
+        // Hide private cohort channels from the whole server by default.
+        if ($guild_id !== '') {
+            $overwrites[] = array('id' => $guild_id, 'type' => 0, 'allow' => '0', 'deny' => $view);
+        }
+        if ($cohort_role !== '') {
+            $overwrites[] = array(
+                'id' => $cohort_role,
+                'type' => 0,
+                'allow' => $read_only ? $read : $full,
+                'deny' => $read_only ? $send : '0',
+            );
+        }
+        if ($admin_role !== '') {
+            $overwrites[] = array('id' => $admin_role, 'type' => 0, 'allow' => $full, 'deny' => '0');
+        }
+
+        // Facilitators receive access individually; the global Facilitator role
+        // is deliberately not used because that would expose every cohort.
+        foreach (self::cohort_facilitator_user_ids($cohort_id) as $wp_user_id) {
+            $discord_id = preg_replace('/[^0-9]/', '', (string) get_user_meta($wp_user_id, 'tfp_discord_user_id', true));
+            if ($discord_id === '') continue;
+            $overwrites[] = array(
+                'id' => $discord_id,
+                'type' => 1,
+                'allow' => $read_only ? $read : $full,
+                'deny' => $read_only ? $send : '0',
+            );
+        }
+
+        return $overwrites;
+    }
+
+    /**
+     * Create one cohort role, one private category and its three text channels.
+     * IDs are persisted immediately so a retry resumes rather than duplicating.
+     */
+    public static function provision_cohort($cohort_id) {
+        $cohort_id = absint($cohort_id);
+        $cohort = get_post($cohort_id);
+        if (!$cohort || $cohort->post_type !== 'tfp_cohort' || $cohort->post_status !== 'publish') {
+            return new WP_Error('tfp_di_invalid_cohort', 'A published cohort is required before Discord channels can be provisioned.');
+        }
+        if (self::cohort_is_ended($cohort_id)) {
+            return new WP_Error('tfp_di_cohort_ended', 'This cohort has already ended.');
+        }
+
+        $course_id = absint(get_post_meta($cohort_id, '_related_course', true));
+        if (!$course_id) return new WP_Error('tfp_di_cohort_course_missing', 'Assign a LearnDash course before provisioning Discord access.');
+
+        update_post_meta($cohort_id, '_tfp_di_provision_status', 'provisioning');
+        delete_post_meta($cohort_id, '_tfp_di_provision_error');
+
+        $role_id = self::cohort_role_id($cohort_id);
+        if ($role_id === '') {
+            $role = self::discord_request('POST', '/guilds/' . rawurlencode((string) (self::settings()['guild_id'] ?? '')) . '/roles', array(
+                'name' => sanitize_text_field(get_the_title($cohort_id)),
+                'permissions' => '0',
+                'hoist' => false,
+                'mentionable' => false,
+            ));
+            if (is_wp_error($role)) {
+                update_post_meta($cohort_id, '_tfp_di_provision_status', 'failed');
+                update_post_meta($cohort_id, '_tfp_di_provision_error', $role->get_error_message());
+                return $role;
+            }
+            $role_id = preg_replace('/[^0-9]/', '', (string) ($role['body']['id'] ?? ''));
+            if ($role_id === '') {
+                $error = new WP_Error('tfp_di_role_create_invalid', 'Discord did not return a cohort role ID.');
+                update_post_meta($cohort_id, '_tfp_di_provision_status', 'failed');
+                update_post_meta($cohort_id, '_tfp_di_provision_error', $error->get_error_message());
+                return $error;
+            }
+            update_post_meta($cohort_id, '_tfp_di_cohort_role_id', $role_id);
+        }
+
+        $category_id = preg_replace('/[^0-9]/', '', (string) get_post_meta($cohort_id, '_tfp_di_category_id', true));
+        if ($category_id === '') {
+            $category = self::discord_request('POST', '/guilds/' . rawurlencode((string) (self::settings()['guild_id'] ?? '')) . '/channels', array(
+                'name' => substr(sanitize_title(get_the_title($cohort_id)), 0, 90),
+                'type' => 4,
+                'permission_overwrites' => self::permission_overwrites($cohort_id, false),
+            ));
+            if (is_wp_error($category)) {
+                update_post_meta($cohort_id, '_tfp_di_provision_status', 'failed');
+                update_post_meta($cohort_id, '_tfp_di_provision_error', $category->get_error_message());
+                return $category;
+            }
+            $category_id = preg_replace('/[^0-9]/', '', (string) ($category['body']['id'] ?? ''));
+            if ($category_id === '') {
+                $error = new WP_Error('tfp_di_category_create_invalid', 'Discord did not return a cohort category ID.');
+                update_post_meta($cohort_id, '_tfp_di_provision_status', 'failed');
+                update_post_meta($cohort_id, '_tfp_di_provision_error', $error->get_error_message());
+                return $error;
+            }
+            update_post_meta($cohort_id, '_tfp_di_category_id', $category_id);
+        }
+
+        $channel_names = array('general' => 'general', 'announcements' => 'announcements', 'resources' => 'resources');
+        $channel_ids = get_post_meta($cohort_id, '_tfp_di_channel_ids', true);
+        if (!is_array($channel_ids)) $channel_ids = array();
+
+        foreach ($channel_names as $key => $channel_name) {
+            $existing = preg_replace('/[^0-9]/', '', (string) ($channel_ids[$key] ?? ''));
+            if ($existing !== '') continue;
+
+            $channel = self::discord_request('POST', '/guilds/' . rawurlencode((string) (self::settings()['guild_id'] ?? '')) . '/channels', array(
+                'name' => $channel_name,
+                'type' => 0,
+                'parent_id' => $category_id,
+                'permission_overwrites' => self::permission_overwrites($cohort_id, false),
+            ));
+            if (is_wp_error($channel)) {
+                update_post_meta($cohort_id, '_tfp_di_channel_ids', $channel_ids);
+                update_post_meta($cohort_id, '_tfp_di_provision_status', 'failed');
+                update_post_meta($cohort_id, '_tfp_di_provision_error', $channel->get_error_message());
+                return $channel;
+            }
+            $channel_id = preg_replace('/[^0-9]/', '', (string) ($channel['body']['id'] ?? ''));
+            if ($channel_id === '') {
+                $error = new WP_Error('tfp_di_channel_create_invalid', 'Discord did not return the ID for the ' . $channel_name . ' channel.');
+                update_post_meta($cohort_id, '_tfp_di_channel_ids', $channel_ids);
+                update_post_meta($cohort_id, '_tfp_di_provision_status', 'failed');
+                update_post_meta($cohort_id, '_tfp_di_provision_error', $error->get_error_message());
+                return $error;
+            }
+            $channel_ids[$key] = $channel_id;
+            update_post_meta($cohort_id, '_tfp_di_channel_ids', $channel_ids);
+        }
+
+        $sync = self::sync_cohort_channel_permissions($cohort_id, false);
+        if (is_wp_error($sync)) {
+            update_post_meta($cohort_id, '_tfp_di_provision_status', 'failed');
+            update_post_meta($cohort_id, '_tfp_di_provision_error', $sync->get_error_message());
+            return $sync;
+        }
+
+        update_post_meta($cohort_id, '_tfp_di_provision_status', 'ready');
+        update_post_meta($cohort_id, '_tfp_di_provisioned_at', current_time('mysql', true));
+        delete_post_meta($cohort_id, '_tfp_di_provision_error');
+        return array('status' => 'ready', 'role_id' => $role_id, 'category_id' => $category_id, 'channels' => $channel_ids);
+    }
+
+    public static function sync_cohort_channel_permissions($cohort_id, $read_only = false) {
+        $cohort_id = absint($cohort_id);
+        $overwrites = self::permission_overwrites($cohort_id, $read_only);
+        $category_id = preg_replace('/[^0-9]/', '', (string) get_post_meta($cohort_id, '_tfp_di_category_id', true));
+        $channel_ids = get_post_meta($cohort_id, '_tfp_di_channel_ids', true);
+        if (!is_array($channel_ids)) $channel_ids = array();
+
+        if ($category_id !== '') {
+            $result = self::discord_request('PATCH', '/channels/' . rawurlencode($category_id), array('permission_overwrites' => $overwrites));
+            if (is_wp_error($result)) return $result;
+        }
+        foreach ($channel_ids as $channel_id) {
+            $channel_id = preg_replace('/[^0-9]/', '', (string) $channel_id);
+            if ($channel_id === '') continue;
+            $result = self::discord_request('PATCH', '/channels/' . rawurlencode($channel_id), array('permission_overwrites' => $overwrites));
+            if (is_wp_error($result)) return $result;
+        }
+        return array('status' => 'synced', 'read_only' => (bool) $read_only);
+    }
+
+    public static function cohort_saved($post_id, $post, $update) {
+        if (!$post || $post->post_type !== 'tfp_cohort' || $post->post_status !== 'publish') return;
+        if (wp_is_post_revision($post_id) || wp_is_post_autosave($post_id)) return;
+        if (!absint(get_post_meta($post_id, '_related_course', true))) return;
+        if (self::cohort_is_ended($post_id)) return;
+
+        // New and edited cohorts use the same idempotent provisioning routine.
+        $result = self::provision_cohort($post_id);
+        if (is_wp_error($result)) {
+            update_post_meta($post_id, '_tfp_di_provision_status', 'failed');
+            update_post_meta($post_id, '_tfp_di_provision_error', $result->get_error_message());
+        }
+    }
+
+    public static function end_cohort($cohort_id) {
+        $cohort_id = absint($cohort_id);
+        $cohort = get_post($cohort_id);
+        if (!$cohort || $cohort->post_type !== 'tfp_cohort') {
+            return new WP_Error('tfp_di_invalid_cohort', 'Cohort not found.');
+        }
+        if (self::cohort_is_ended($cohort_id)) return array('status' => 'already_ended');
+
+        update_post_meta($cohort_id, '_tfp_di_cohort_ended_at', current_time('mysql', true));
+        update_post_meta($cohort_id, '_tfp_di_cohort_ended_by', get_current_user_id());
+
+        $channels_result = self::sync_cohort_channel_permissions($cohort_id, true);
+        if (is_wp_error($channels_result)) {
+            update_post_meta($cohort_id, '_tfp_di_end_status', 'failed');
+            update_post_meta($cohort_id, '_tfp_di_end_error', $channels_result->get_error_message());
+            return $channels_result;
+        }
+
+        $students = get_users(array(
+            'meta_key' => 'tfp_cohort_choice',
+            'meta_value' => $cohort_id,
+            'fields' => 'ID',
+            'number' => -1,
+        ));
+        $failed = 0;
+        foreach ($students as $student_id) {
+            $result = self::sync_user($student_id, 'cohort_ended');
+            if (is_wp_error($result)) $failed++;
+        }
+        update_post_meta($cohort_id, '_tfp_di_end_status', $failed ? 'partial' : 'complete');
+        update_post_meta($cohort_id, '_tfp_di_ended_member_sync_failures', $failed);
+        return array('status' => $failed ? 'partial' : 'complete', 'members' => count($students), 'failed' => $failed);
+    }
+
+    public static function handle_end_cohort() {
+        if (!current_user_can('manage_options')) {
+            wp_die(esc_html__('You do not have permission to end cohorts.', 'tfp-discord-integration'), '', array('response' => 403));
+        }
+        $cohort_id = absint($_POST['cohort_id'] ?? 0);
+        check_admin_referer('tfp_di_end_cohort_' . $cohort_id, 'tfp_di_end_cohort_nonce');
+        $result = self::end_cohort($cohort_id);
+        $status = is_wp_error($result) ? 'failed' : ($result['status'] ?? 'complete');
+        wp_safe_redirect(add_query_arg('discord_end', rawurlencode($status), function_exists('tfp_admin_cohort_detail_url') ? tfp_admin_cohort_detail_url($cohort_id) : admin_url()));
+        exit;
+    }
+
+    public static function render_transfer_cohort_section($user) {
+        if (!current_user_can('manage_options') || !$user instanceof WP_User) return;
+        $active_courses = self::active_course_ids($user->ID);
+        $cohorts = array();
+        if ($active_courses) {
+            $cohorts = get_posts(array(
+                'post_type' => 'tfp_cohort',
+                'post_status' => 'publish',
+                'posts_per_page' => -1,
+                'orderby' => 'title',
+                'order' => 'ASC',
+                'meta_query' => array(array('key' => '_related_course', 'value' => $active_courses, 'compare' => 'IN')),
+            ));
+        }
+        $current = absint(get_user_meta($user->ID, 'tfp_cohort_choice', true));
+        $last = get_user_meta($user->ID, '_tfp_di_last_cohort_transfer', true);
+        ?>
+        <h2><?php esc_html_e('Transfer Cohort', 'tfp-discord-integration'); ?></h2>
+        <table class="form-table" role="presentation"><tbody>
+        <tr><th><label for="tfp-di-transfer-cohort"><?php esc_html_e('Current cohort', 'tfp-discord-integration'); ?></label></th>
+            <td><p><?php echo $current ? esc_html(get_the_title($current)) : esc_html__('No cohort assigned', 'tfp-discord-integration'); ?></p></td></tr>
+        <tr><th><label for="tfp-di-transfer-cohort"><?php esc_html_e('New cohort', 'tfp-discord-integration'); ?></label></th>
+            <td>
+                <?php wp_nonce_field('tfp_di_transfer_cohort_' . $user->ID, 'tfp_di_transfer_cohort_nonce'); ?>
+                <select name="tfp_di_transfer_cohort_id" id="tfp-di-transfer-cohort">
+                    <option value=""><?php esc_html_e('Select a destination cohort', 'tfp-discord-integration'); ?></option>
+                    <?php foreach ($cohorts as $cohort) : if ($cohort->ID === $current || self::cohort_is_ended($cohort->ID)) continue; ?>
+                        <option value="<?php echo esc_attr($cohort->ID); ?>"><?php echo esc_html($cohort->post_title); ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <p class="description"><?php esc_html_e('Only published cohorts linked to the student’s currently active courses are available.', 'tfp-discord-integration'); ?></p>
+                <p><button type="submit" class="button button-secondary" name="tfp_di_transfer_cohort_submit" value="1"><?php esc_html_e('Transfer Cohort', 'tfp-discord-integration'); ?></button></p>
+                <?php if (is_array($last) && !empty($last['message'])) : ?><p class="description"><?php echo esc_html($last['message']); ?></p><?php endif; ?>
+            </td></tr></tbody></table>
+        <?php
+    }
+
+    public static function handle_transfer_cohort_profile_update($user_id) {
+        if (empty($_POST['tfp_di_transfer_cohort_submit'])) return;
+        if (!current_user_can('manage_options')) return;
+        check_admin_referer('tfp_di_transfer_cohort_' . absint($user_id), 'tfp_di_transfer_cohort_nonce');
+
+        $user_id = absint($user_id);
+        $new_cohort_id = absint($_POST['tfp_di_transfer_cohort_id'] ?? 0);
+        $new_cohort = get_post($new_cohort_id);
+        if (!$user_id || !$new_cohort || $new_cohort->post_type !== 'tfp_cohort' || $new_cohort->post_status !== 'publish' || self::cohort_is_ended($new_cohort_id)) {
+            update_user_meta($user_id, '_tfp_di_last_cohort_transfer', array('message' => __('Transfer failed: select a valid active cohort.', 'tfp-discord-integration')));
+            return;
+        }
+
+        $course_id = absint(get_post_meta($new_cohort_id, '_related_course', true));
+        $active_courses = self::active_course_ids($user_id);
+        if (!$course_id || !in_array($course_id, $active_courses, true)) {
+            update_user_meta($user_id, '_tfp_di_last_cohort_transfer', array('message' => __('Transfer failed: the student must have active access to the destination cohort course.', 'tfp-discord-integration')));
+            return;
+        }
+
+        $old_cohort_id = absint(get_user_meta($user_id, 'tfp_cohort_choice', true));
+        if ($old_cohort_id === $new_cohort_id) {
+            update_user_meta($user_id, '_tfp_di_last_cohort_transfer', array('message' => __('The student is already assigned to this cohort.', 'tfp-discord-integration')));
+            return;
+        }
+
+        update_user_meta($user_id, 'tfp_cohort_choice', $new_cohort_id);
+        if (function_exists('tfp_cohort_flush_seats_cache')) {
+            if ($old_cohort_id) tfp_cohort_flush_seats_cache($old_cohort_id);
+            tfp_cohort_flush_seats_cache($new_cohort_id);
+        }
+
+        $sync = self::sync_user($user_id, 'cohort_transfer');
+        $discord_status = is_wp_error($sync) ? 'pending' : ($sync['status'] ?? 'synced');
+        $message = is_wp_error($sync)
+            ? sprintf(__('WordPress cohort assignment updated, but Discord sync needs attention: %s', 'tfp-discord-integration'), $sync->get_error_message())
+            : __('Cohort transfer saved. Old cohort role/access was removed where configured, and the new cohort role was assigned where Discord is linked.', 'tfp-discord-integration');
+
+        update_user_meta($user_id, '_tfp_di_last_cohort_transfer', array(
+            'from' => $old_cohort_id,
+            'to' => $new_cohort_id,
+            'date' => current_time('mysql', true),
+            'discord_status' => $discord_status,
+            'message' => $message,
+        ));
+    }
+
     public static function sync_user($user_id, $reason = 'manual') {
         $user_id = absint($user_id);
         if (!$user_id || !get_userdata($user_id)) {
@@ -273,14 +678,16 @@ final class TFP_DI_Roles {
         $active_course_ids = self::active_course_ids($user_id);
         $target_static_roles = self::target_roles($user_id, $active_course_ids);
         $target_static_ids = array_values(array_unique(array_filter(array_map('strval', $target_static_roles))));
-        // Assign mapped roles for active and completed courses. Course roles are
-        // intentionally additive so a completed course's secondary role remains.
-        $retained_course_ids = array_values(array_unique(array_merge(
-            $active_course_ids,
-            self::completed_course_ids($user_id)
-        )));
+        // Course roles are additive: retain mapped roles for active and completed programmes.
+        $retained_course_ids = array_values(array_unique(array_merge($active_course_ids, self::completed_course_ids($user_id))));
         $target_course_ids = self::course_role_ids_for_courses($retained_course_ids);
         $course_role_ids = array_values(array_unique(array_map('strval', array_values(self::course_role_map()))));
+
+        // A student can hold only the role for their current active cohort.
+        // A completed or ended cohort is excluded; the corresponding role is revoked.
+        $target_cohort_id = self::active_cohort_id_for_user($user_id, $active_course_ids);
+        $target_cohort_role = $target_cohort_id ? self::cohort_role_id($target_cohort_id) : '';
+        $all_cohort_role_ids = array_values(array_unique(array_map('strval', array_values(self::cohort_role_map()))));
 
         $base = 'https://discord.com/api/v10/guilds/' . rawurlencode($guild_id) . '/members/' . rawurlencode($discord_id);
         $headers = array('Authorization' => 'Bot ' . $bot_token);
@@ -307,6 +714,35 @@ final class TFP_DI_Roles {
                 return new WP_Error('tfp_di_role_remove_failed', 'Discord returned HTTP ' . $code . ' while removing the ' . $key . ' role.');
             }
             $results['removed'][] = $key;
+        }
+
+        // Remove old/ended cohort roles before assigning the current cohort role.
+        foreach ($all_cohort_role_ids as $cohort_role_id) {
+            if ($cohort_role_id === '' || $cohort_role_id === $target_cohort_role || in_array($cohort_role_id, $target_static_ids, true) || in_array($cohort_role_id, $course_role_ids, true)) continue;
+            $response = wp_remote_request($base . '/roles/' . rawurlencode($cohort_role_id), array(
+                'method' => 'DELETE',
+                'timeout' => 20,
+                'headers' => $headers,
+            ));
+            if (is_wp_error($response)) return new WP_Error('tfp_di_cohort_role_remove_failed', $response->get_error_message());
+            $code = (int) wp_remote_retrieve_response_code($response);
+            if (!in_array($code, array(204, 404), true)) {
+                return new WP_Error('tfp_di_cohort_role_remove_failed', 'Discord returned HTTP ' . $code . ' while removing an old cohort role.');
+            }
+            $results['removed'][] = 'cohort:' . $cohort_role_id;
+        }
+
+        if ($target_cohort_role !== '' && !in_array($target_cohort_role, $target_static_ids, true) && !in_array($target_cohort_role, $target_course_ids, true)) {
+            $response = wp_remote_request($base . '/roles/' . rawurlencode($target_cohort_role), array(
+                'method' => 'PUT',
+                'timeout' => 20,
+                'headers' => $headers,
+            ));
+            if (is_wp_error($response)) return new WP_Error('tfp_di_cohort_role_assign_failed', $response->get_error_message());
+            if ((int) wp_remote_retrieve_response_code($response) !== 204) {
+                return new WP_Error('tfp_di_cohort_role_assign_failed', 'Discord could not assign the current cohort role.');
+            }
+            $results['cohort_role'] = 'assigned';
         }
 
         // Assign the required static roles. Disciple and Alumni can coexist when
@@ -356,6 +792,8 @@ final class TFP_DI_Roles {
             'active_course_ids' => $active_course_ids,
             'static_roles' => array_keys($target_static_roles),
             'course_role_ids' => $target_course_ids,
+            'cohort_id' => $target_cohort_id,
+            'cohort_role_id' => $target_cohort_role,
             'results' => $results,
             'reason' => sanitize_key($reason),
         );
