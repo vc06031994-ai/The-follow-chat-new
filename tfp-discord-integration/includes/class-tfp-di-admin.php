@@ -17,6 +17,7 @@ final class TFP_DI_Admin {
    'facilitator_role_id'=>sanitize_text_field(wp_unslash($_POST['facilitator_role_id']??'')),
    'alumni_role_id'=>sanitize_text_field(wp_unslash($_POST['alumni_role_id']??'')),
    'cohort_role_ids'=>sanitize_textarea_field(wp_unslash($_POST['cohort_role_ids']??'')),
+   'course_role_ids'=>sanitize_textarea_field(wp_unslash($_POST['course_role_ids']??'')),
    'enabled'=>isset($_POST['enabled'])?'1':'0',
    'client_secret'=>$old['client_secret']??'','bot_token'=>$old['bot_token']??''
   );
@@ -72,7 +73,8 @@ final class TFP_DI_Admin {
   <tr><th>Disciple Role ID</th><td><input class="regular-text" name="disciple_role_id" value="<?php echo esc_attr($this->v('disciple_role_id')); ?>"></td></tr>
   <tr><th>Facilitator Role ID</th><td><input class="regular-text" name="facilitator_role_id" value="<?php echo esc_attr($this->v('facilitator_role_id')); ?>"></td></tr>
   <tr><th>Alumni Role ID</th><td><input class="regular-text" name="alumni_role_id" value="<?php echo esc_attr($this->v('alumni_role_id')); ?>"></td></tr>
-  <tr><th>Cohort Role IDs</th><td><textarea class="large-text" rows="4" name="cohort_role_ids"><?php echo esc_textarea($this->v('cohort_role_ids')); ?></textarea><p class="description">One per line: Cohort name = Discord Role ID. Not used yet.</p></td></tr>
+  <tr><th>Course Role IDs</th><td><textarea class="large-text code" rows="5" name="course_role_ids" placeholder="1659 = 123456789012345678"><?php echo esc_textarea($this->v('course_role_ids')); ?></textarea><p class="description">One mapping per line: WordPress LearnDash Course ID = Discord Role ID. Example: 1659 = 123456789012345678. These mappings are stored for course-specific role automation.</p></td></tr>
+  <tr><th>Cohort Role IDs</th><td><textarea class="large-text code" rows="5" name="cohort_role_ids" placeholder="321 = 123456789012345678"><?php echo esc_textarea($this->v('cohort_role_ids')); ?></textarea><p class="description">One mapping per line: WordPress Cohort Post ID = Discord Role ID. Example: 321 = 123456789012345678. These mappings are stored for cohort-specific role automation.</p></td></tr>
   <tr><th>Enable integration</th><td><label><input type="checkbox" name="enabled" value="1" <?php checked($this->v('enabled'),'1'); ?>> Enable OAuth connection and server join</label><p class="description">OAuth and join actions run only when enabled.</p></td></tr></table><?php submit_button('Save Discord Settings'); ?></form>
   <hr><h2>Connection Test</h2><p>Tests the saved bot token without changing server members, roles or channels.</p><form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><input type="hidden" name="action" value="tfp_di_test"><?php wp_nonce_field('tfp_di_test'); ?><?php submit_button('Test Bot Connection','secondary','submit',false); ?></form>
   <hr><h2>Synchronize linked accounts</h2><p>After saving all three role IDs, use this to apply current LMS status to Discord accounts already linked to WordPress. Only the configured Disciple, Facilitator and Alumni roles are managed; all other server roles are left untouched.</p><form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><input type="hidden" name="action" value="tfp_di_sync_linked"><?php wp_nonce_field('tfp_di_sync_linked'); ?><?php submit_button('Sync Linked Discord Accounts','secondary','submit',false); ?></form>
