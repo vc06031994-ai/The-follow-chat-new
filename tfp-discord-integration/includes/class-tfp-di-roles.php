@@ -93,7 +93,13 @@ final class TFP_DI_Roles {
         if (!is_array($course_ids)) return array();
 
         $active = array();
+        $completed_58_week = get_user_meta($user_id, 'tfp_di_58_week_completed', true) === '1';
         foreach (array_unique(array_filter(array_map('absint', $course_ids))) as $course_id) {
+            // LearnDash may continue reporting access after completion. The
+            // existing completion marker means this programme is no longer
+            // an active enrollment for Disciple-role eligibility.
+            if ($course_id === self::DISCIPLE_COURSE_ID && $completed_58_week) continue;
+
             $course = get_post($course_id);
             if (!$course || $course->post_type !== 'sfwd-courses') continue;
             if (function_exists('sfwd_lms_has_access') && sfwd_lms_has_access($course_id, $user_id)) {
