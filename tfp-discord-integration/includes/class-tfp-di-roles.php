@@ -528,7 +528,17 @@ final class TFP_DI_Roles {
             $category = self::discord_request('POST', '/guilds/' . rawurlencode((string) (self::settings()['guild_id'] ?? '')) . '/channels', array(
                 'name' => substr(sanitize_title(get_the_title($cohort_id)), 0, 90),
                 'type' => 4,
-                'permission_overwrites' => self::permission_overwrites($cohort_id, false),
+                // Create the category with only the @everyone deny first.
+                // Full role/member overwrites are applied in the immediately
+                // following PATCH once Discord has returned the category ID.
+                'permission_overwrites' => array(
+                    array(
+                        'id' => preg_replace('/[^0-9]/', '', (string) (self::settings()['guild_id'] ?? '')),
+                        'type' => 0,
+                        'allow' => '0',
+                        'deny' => '1024',
+                    ),
+                ),
             ));
             if (is_wp_error($category)) {
                 update_post_meta($cohort_id, '_tfp_di_provision_status', 'failed');
