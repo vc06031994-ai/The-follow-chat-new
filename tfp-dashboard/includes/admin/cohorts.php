@@ -131,7 +131,7 @@ function tfp_admin_cohorts_render() {
             <div class="tfp-cohort-field tfp-cohort-field-full"><label for="tfp-cohort-modal-course"><?php esc_html_e('Course', 'tfp-dashboard'); ?></label><select id="tfp-cohort-modal-course" class="select2-selection__rendered" name="course_id" required><option value=""><?php esc_html_e('Dropdown option', 'tfp-dashboard'); ?></option><?php foreach ($courses as $course) : ?><option value="<?php echo esc_attr($course->ID); ?>"><?php echo esc_html($course->post_title); ?></option><?php endforeach; ?></select></div>
             <div class="tfp-cohort-form-grid tfp-cohort-date-day"><div class="tfp-cohort-field"><label for="tfp-cohort-start-date"><?php esc_html_e('Start Date', 'tfp-dashboard'); ?></label><input id="tfp-cohort-start-date" name="start_date" type="date" required></div><div class="tfp-cohort-field"><label for="tfp-cohort-day"><?php esc_html_e('Day', 'tfp-dashboard'); ?></label><select id="tfp-cohort-day" name="meeting_day" required><option value=""><?php esc_html_e('Select Day', 'tfp-dashboard'); ?></option><?php foreach (['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'] as $day) : ?><option value="<?php echo esc_attr($day); ?>"><?php echo esc_html($day); ?></option><?php endforeach; ?></select></div></div>
             <div class="tfp-cohort-form-grid tfp-cohort-time-grid"><div class="tfp-cohort-field"><label for="tfp-cohort-time"><?php esc_html_e('Meetings Time', 'tfp-dashboard'); ?></label><input id="tfp-cohort-time" name="meeting_time" type="text" value="07:00" placeholder="7:00" inputmode="numeric" required></div><div class="tfp-cohort-field"><label for="tfp-cohort-ampm"><?php esc_html_e('AM/PM', 'tfp-dashboard'); ?></label><select id="tfp-cohort-ampm" name="meeting_ampm"><option>AM</option><option selected>PM</option></select></div><div class="tfp-cohort-field"><label for="tfp-cohort-zone"><?php esc_html_e('Zone', 'tfp-dashboard'); ?></label><select id="tfp-cohort-zone" name="meeting_zone"><option>PST</option><option>MST</option><option>CST</option><option>EST</option><option>UTC</option></select></div></div>
-            <div class="tfp-cohort-field tfp-cohort-field-full"><label for="tfp-cohort-facilitator"><?php esc_html_e('Facilitator Assignment', 'tfp-dashboard'); ?></label><select id="tfp-cohort-facilitator" name="facilitator_id"><option value=""><?php esc_html_e('Select User', 'tfp-dashboard'); ?></option><?php $facilitators = get_users(['role__in' => ['facilitator', 'group_leader'], 'orderby' => 'display_name', 'order' => 'ASC']); foreach ($facilitators as $facilitator) : ?><option value="<?php echo esc_attr($facilitator->ID); ?>"><?php echo esc_html($facilitator->display_name); ?></option><?php endforeach; ?></select></div>
+            <div class="tfp-cohort-field tfp-cohort-field-full"><label for="tfp-cohort-facilitator"><?php esc_html_e('Facilitator Assignment', 'tfp-dashboard'); ?></label><select id="tfp-cohort-facilitator" name="facilitator_ids[]" multiple size="3"><?php $facilitators = get_users(['role__in' => ['facilitator', 'group_leader'], 'orderby' => 'display_name', 'order' => 'ASC']); foreach ($facilitators as $facilitator) : ?><option value="<?php echo esc_attr($facilitator->ID); ?>"><?php echo esc_html($facilitator->display_name); ?></option><?php endforeach; ?></select><p class="description"><?php esc_html_e('Select one or more facilitators. All assigned facilitators receive access to this cohort’s private Discord channels.', 'tfp-dashboard'); ?></p></div>
             <div class="tfp-cohort-field tfp-cohort-field-full"><label for="tfp-cohort-capacity"><?php esc_html_e('Cohort Capacity (Max Students)', 'tfp-dashboard'); ?></label><input id="tfp-cohort-capacity" name="capacity" type="number" min="1" step="1" placeholder="<?php esc_attr_e('Enter maximum students', 'tfp-dashboard'); ?>" required></div>
             <div class="tfp-cohort-field tfp-cohort-field-full"><label for="tfp-cohort-discord"><?php esc_html_e('Discord Meeting Room', 'tfp-dashboard'); ?></label><input id="tfp-cohort-discord" name="discord_room" type="text" placeholder="<?php esc_attr_e('Create the room in Discord first, then paste the name or link here.', 'tfp-dashboard'); ?>"></div>
             <div class="tfp-cohort-modal-footer"><p class="tfp-cohort-form-message" data-tfp-cohort-message role="status" aria-live="polite"></p><button class="tfp-cohort-submit" type="submit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3h2Zm2 0v6h10V3M7 21v-8h10v8"/></svg><?php esc_html_e('Create Cohort', 'tfp-dashboard'); ?></button><button class="tfp-cohort-cancel" type="button" data-tfp-close-cohort-modal><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/></svg><?php esc_html_e('Cancel', 'tfp-dashboard'); ?></button></div>
@@ -184,11 +184,12 @@ function tfp_admin_create_cohort_ajax() {
     $allowed_zones = ['PST','MST','CST','EST','UTC'];
     if (!in_array($zone, $allowed_zones, true)) { $zone = 'PST'; }
 
-    $facilitator_id = absint($_POST['facilitator_id'] ?? 0);
-    if ($facilitator_id) {
-        $facilitator = get_userdata($facilitator_id);
-        if (!$facilitator) { $facilitator_id = 0; }
-    }
+    $facilitator_ids = array_values(array_unique(array_filter(array_map('absint', (array) wp_unslash($_POST['facilitator_ids'] ?? array())))));
+    $facilitator_ids = array_values(array_filter($facilitator_ids, static function ($user_id) {
+        $user = get_userdata($user_id);
+        return $user && (in_array('facilitator', (array) $user->roles, true) || in_array('group_leader', (array) $user->roles, true));
+    }));
+    $facilitator_id = $facilitator_ids ? (int) reset($facilitator_ids) : 0;
 
     $capacity = absint($_POST['capacity'] ?? 0);
     if ($capacity < 1) {
@@ -217,6 +218,7 @@ function tfp_admin_create_cohort_ajax() {
     update_post_meta($post_id, '_start_date', $start_date);
     update_post_meta($post_id, '_schedule_text', $schedule);
     update_post_meta($post_id, '_seats_total', $capacity);
+    update_post_meta($post_id, '_tfp_facilitator_user_ids', $facilitator_ids);
     update_post_meta($post_id, '_facilitator_user_id', $facilitator_id);
     update_post_meta($post_id, '_facilitator', $facilitator_id ? get_userdata($facilitator_id)->display_name : '');
     update_post_meta($post_id, '_discord_room', $discord_room);
