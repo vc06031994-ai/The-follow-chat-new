@@ -93,12 +93,11 @@ final class TFP_DI_Roles {
         if (!is_array($course_ids)) return array();
 
         $active = array();
-        $completed_58_week = get_user_meta($user_id, 'tfp_di_58_week_completed', true) === '1';
+        $completed_ids = self::completed_course_ids($user_id);
         foreach (array_unique(array_filter(array_map('absint', $course_ids))) as $course_id) {
-            // LearnDash may continue reporting access after completion. The
-            // existing completion marker means this programme is no longer
-            // an active enrollment for Disciple-role eligibility.
-            if ($course_id === self::DISCIPLE_COURSE_ID && $completed_58_week) continue;
+            // LearnDash may continue reporting access after completion. A
+            // completed course is not an active enrollment for Disciple eligibility.
+            if (in_array($course_id, $completed_ids, true)) continue;
 
             $course = get_post($course_id);
             if (!$course || $course->post_type !== 'sfwd-courses') continue;
@@ -107,6 +106,25 @@ final class TFP_DI_Roles {
             }
         }
         return array_values(array_unique($active));
+    }
+
+    /**
+     * Completed LearnDash courses recorded by the Discord integration.
+     * The legacy 58-week marker remains supported for existing accounts.
+     */
+    public static function completed_course_ids($user_id) {
+        $user_id = absint($user_id);
+        if (!$user_id) return array();
+
+        $stored = get_user_meta($user_id, 'tfp_di_completed_course_ids', true);
+        if (!is_array($stored)) $stored = array();
+
+        $completed = array_values(array_unique(array_filter(array_map('absint', $stored))));
+        if (get_user_meta($user_id, 'tfp_di_58_week_completed', true) === '1') {
+            $completed[] = self::DISCIPLE_COURSE_ID;
+        }
+
+        return array_values(array_unique(array_filter($completed)));
     }
 
     /**
@@ -137,7 +155,7 @@ final class TFP_DI_Roles {
 
         $target = array();
         if (!empty($active_course_ids)) $target['disciple'] = $roles['disciple'];
-        if (get_user_meta($user_id, 'tfp_di_58_week_completed', true) === '1') {
+        if (!empty(self::completed_course_ids($user_id))) {
             $target['alumni'] = $roles['alumni'];
         }
         return array_filter($target);
@@ -146,27 +164,62 @@ final class TFP_DI_Roles {
     public static function course_completed($data) {
         $user_id = 0;
         $course_id = 0;
+
         if (is_array($data)) {
-            if (!empty($data['user']) && is_object($data['user']) && !empty($data['user']->ID)) {
-                $user_id = (int) $data['user']->ID;
+            $user = $data['user'] ?? null;
+            if (is_object($user) && !empty($user->ID)) {
+                $user_id = absint($user->ID);
+            } elseif (is_numeric($user)) {
+                $user_id = absint($user);
             } elseif (!empty($data['user_id'])) {
                 $user_id = absint($data['user_id']);
             }
+
             $course = $data['course'] ?? null;
             if (is_object($course) && !empty($course->ID)) {
-                $course_id = (int) $course->ID;
+                $course_id = absint($course->ID);
+            } elseif (is_numeric($course)) {
+                $course_id = absint($course);
             } elseif (!empty($data['course_id'])) {
                 $course_id = absint($data['course_id']);
             }
-        }
-        if ($user_id) {
-            // Only the designated 58-week programme completion promotes a user to Alumni.
-            if ($course_id === self::DISCIPLE_COURSE_ID) {
-                update_user_meta($user_id, 'tfp_di_58_week_completed', '1');
+        } elseif (is_object($data)) {
+            $user = $data->user ?? null;
+            if (is_object($user) && !empty($user->ID)) {
+                $user_id = absint($user->ID);
+            } elseif (!empty($data->user_id)) {
+                $user_id = absint($data->user_id);
             }
-            // Completing any course may change whether another active enrolment remains.
-            self::sync_user($user_id, 'course_completed');
+
+            $course = $data->course ?? null;
+            if (is_object($course) && !empty($course->ID)) {
+                $course_id = absint($course->ID);
+            } elseif (!empty($data->course_id)) {
+                $course_id = absint($data->course_id);
+            }
         }
+
+        if (!$user_id || !$course_id) return;
+
+        $course_post = get_post($course_id);
+        if (!$course_post || $course_post->post_type !== 'sfwd-courses') return;
+
+        // Track every completed programme so Alumni can be granted for any
+        // course, while its course-specific Discord role remains retained.
+        $completed_ids = self::completed_course_ids($user_id);
+        if (!in_array($course_id, $completed_ids, true)) {
+            $completed_ids[] = $course_id;
+            update_user_meta($user_id, 'tfp_di_completed_course_ids', array_values(array_unique($completed_ids)));
+        }
+
+        // Keep the legacy marker for existing integrations that check 58-week completion.
+        if ($course_id === self::DISCIPLE_COURSE_ID) {
+            update_user_meta($user_id, 'tfp_di_58_week_completed', '1');
+        }
+
+        // Disciple is recalculated from any other active enrollment; Alumni is
+        // retained as soon as at least one programme completion is recorded.
+        self::sync_user($user_id, 'course_completed');
     }
 
     public static function course_access_updated($user_id, $course_id, $access_list = array(), $remove = false) {
@@ -220,7 +273,13 @@ final class TFP_DI_Roles {
         $active_course_ids = self::active_course_ids($user_id);
         $target_static_roles = self::target_roles($user_id, $active_course_ids);
         $target_static_ids = array_values(array_unique(array_filter(array_map('strval', $target_static_roles))));
-        $target_course_ids = self::course_role_ids_for_courses($active_course_ids);
+        // Assign mapped roles for active and completed courses. Course roles are
+        // intentionally additive so a completed course's secondary role remains.
+        $retained_course_ids = array_values(array_unique(array_merge(
+            $active_course_ids,
+            self::completed_course_ids($user_id)
+        )));
+        $target_course_ids = self::course_role_ids_for_courses($retained_course_ids);
         $course_role_ids = array_values(array_unique(array_map('strval', array_values(self::course_role_map()))));
 
         $base = 'https://discord.com/api/v10/guilds/' . rawurlencode($guild_id) . '/members/' . rawurlencode($discord_id);
