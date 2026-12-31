@@ -14,6 +14,7 @@ final class TFP_DI_Roles {
 
     public static function boot() {
         add_action('learndash_course_completed', array(__CLASS__, 'course_completed'), 20, 1);
+        add_action('learndash_mark_incomplete_process', array(__CLASS__, 'course_marked_incomplete'), 20, 3);
         add_action('learndash_update_course_access', array(__CLASS__, 'course_access_updated'), 20, 4);
         add_action('woocommerce_order_status_processing', array(__CLASS__, 'order_status_changed'), 20, 1);
         add_action('woocommerce_order_status_completed', array(__CLASS__, 'order_status_changed'), 20, 1);
@@ -302,6 +303,47 @@ final class TFP_DI_Roles {
         self::sync_user($user_id, 'course_completed');
     }
 
+    /** Reconcile Alumni/Disciple roles when LearnDash marks a course incomplete. */
+    public static function course_marked_incomplete($user_id, $course_id, $step_id = 0) {
+        $user_id = absint($user_id);
+        $course_id = absint($course_id);
+        if (!$user_id || !$course_id) return;
+
+        $completed_ids = self::completed_course_ids($user_id);
+        $completed_ids = array_values(array_diff($completed_ids, array($course_id)));
+        update_user_meta($user_id, 'tfp_di_completed_course_ids', $completed_ids);
+
+        if ($course_id === self::DISCIPLE_COURSE_ID) {
+            delete_user_meta($user_id, 'tfp_di_58_week_completed');
+        }
+
+        self::sync_user($user_id, 'course_marked_incomplete');
+    }
+
+    /** Keep integration completion markers aligned with manual LearnDash admin edits. */
+    private static function reconcile_course_completion_meta($user_id, $meta_key, $deleted = false) {
+        if (!preg_match('/^course_completed_(\\d+)$/', (string) $meta_key, $matches)) return;
+        $user_id = absint($user_id);
+        $course_id = absint($matches[1]);
+        if (!$user_id || !$course_id) return;
+
+        $completed_ids = self::completed_course_ids($user_id);
+        $is_completed = !$deleted && (bool) get_user_meta($user_id, $meta_key, true);
+        if ($is_completed && !in_array($course_id, $completed_ids, true)) {
+            $completed_ids[] = $course_id;
+        } elseif (!$is_completed) {
+            $completed_ids = array_values(array_diff($completed_ids, array($course_id)));
+        }
+        update_user_meta($user_id, 'tfp_di_completed_course_ids', array_values(array_unique($completed_ids)));
+
+        if ($course_id === self::DISCIPLE_COURSE_ID) {
+            if ($is_completed) update_user_meta($user_id, 'tfp_di_58_week_completed', '1');
+            else delete_user_meta($user_id, 'tfp_di_58_week_completed');
+        }
+
+        self::sync_user($user_id, 'course_completion_meta_changed');
+    }
+
     public static function course_access_updated($user_id, $course_id, $access_list = array(), $remove = false) {
         $user_id = absint($user_id);
         $course_id = absint($course_id);
@@ -319,6 +361,15 @@ final class TFP_DI_Roles {
         $user_id = absint($user_id);
         if (!$user_id) return;
 
+        if (preg_match('/^course_completed_\\d+$/', (string) $meta_key)) {
+            self::reconcile_course_completion_meta($user_id, $meta_key, false);
+            return;
+        }
+
+        if (preg_match('/^course_completed_\\d+$/', (string) $meta_key)) {
+            self::reconcile_course_completion_meta($user_id, $meta_key, true);
+            return;
+        }
         if ($meta_key === 'tfp_cohort_choice') {
             if (!self::$suppress_cohort_meta_sync) {
                 self::sync_user($user_id, 'cohort_assignment_changed');
