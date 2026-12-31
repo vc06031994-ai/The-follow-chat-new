@@ -366,10 +366,6 @@ final class TFP_DI_Roles {
             return;
         }
 
-        if (preg_match('/^course_completed_\\d+$/', (string) $meta_key)) {
-            self::reconcile_course_completion_meta($user_id, $meta_key, true);
-            return;
-        }
         if ($meta_key === 'tfp_cohort_choice') {
             if (!self::$suppress_cohort_meta_sync) {
                 self::sync_user($user_id, 'cohort_assignment_changed');
@@ -395,6 +391,10 @@ final class TFP_DI_Roles {
 
     public static function user_meta_deleted($meta_ids, $user_id, $meta_key, $meta_value) {
         $user_id = absint($user_id);
+        if (preg_match('/^course_completed_\\d+$/', (string) $meta_key)) {
+            self::reconcile_course_completion_meta($user_id, $meta_key, true);
+            return;
+        }
         if ($meta_key === 'tfp_cohort_choice') {
             self::sync_user($user_id, 'cohort_assignment_removed');
         } elseif ($meta_key === 'tfp_discord_user_id') {
