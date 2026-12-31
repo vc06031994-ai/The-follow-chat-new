@@ -28,6 +28,7 @@ final class TFP_DI_Roles {
         add_action('updated_user_meta', array(__CLASS__, 'user_meta_changed'), 20, 4);
         add_action('deleted_user_meta', array(__CLASS__, 'user_meta_deleted'), 20, 4);
         add_action('admin_post_tfp_di_end_cohort', array(__CLASS__, 'handle_end_cohort'));
+        add_action('admin_post_tfp_di_provision_cohort', array(__CLASS__, 'handle_provision_cohort'));
     }
 
     private static function settings() {
@@ -316,8 +317,16 @@ final class TFP_DI_Roles {
     }
 
     public static function user_meta_deleted($meta_ids, $user_id, $meta_key, $meta_value) {
+        $user_id = absint($user_id);
         if ($meta_key === 'tfp_cohort_choice') {
-            self::sync_user(absint($user_id), 'cohort_assignment_removed');
+            self::sync_user($user_id, 'cohort_assignment_removed');
+        } elseif ($meta_key === 'tfp_discord_user_id') {
+            $cohorts = get_posts(array('post_type' => 'tfp_cohort', 'post_status' => array('publish', 'private'), 'posts_per_page' => -1, 'fields' => 'ids'));
+            foreach ($cohorts as $cohort_id) {
+                if (in_array($user_id, self::cohort_facilitator_user_ids($cohort_id), true)) {
+                    self::sync_cohort_channel_permissions($cohort_id, self::cohort_is_ended($cohort_id));
+                }
+            }
         }
     }
 
@@ -586,16 +595,33 @@ final class TFP_DI_Roles {
         if (!$cohort || $cohort->post_type !== 'tfp_cohort') {
             return new WP_Error('tfp_di_invalid_cohort', 'Cohort not found.');
         }
-        if (self::cohort_is_ended($cohort_id)) return array('status' => 'already_ended');
+        $already_ended = self::cohort_is_ended($cohort_id);
+        if ($already_ended && get_post_meta($cohort_id, '_tfp_di_end_status', true) === 'complete') {
+            return array('status' => 'already_ended');
+        }
 
-        update_post_meta($cohort_id, '_tfp_di_cohort_ended_at', current_time('mysql', true));
-        update_post_meta($cohort_id, '_tfp_di_cohort_ended_by', get_current_user_id());
+        if (!$already_ended) {
+            update_post_meta($cohort_id, '_tfp_di_cohort_ended_at', current_time('mysql', true));
+            update_post_meta($cohort_id, '_tfp_di_cohort_ended_by', get_current_user_id());
+        }
 
         $channels_result = self::sync_cohort_channel_permissions($cohort_id, true);
         if (is_wp_error($channels_result)) {
             update_post_meta($cohort_id, '_tfp_di_end_status', 'failed');
             update_post_meta($cohort_id, '_tfp_di_end_error', $channels_result->get_error_message());
             return $channels_result;
+        }
+
+        $category_id = preg_replace('/[^0-9]/', '', (string) get_post_meta($cohort_id, '_tfp_di_category_id', true));
+        if ($category_id !== '') {
+            $rename = self::discord_request('PATCH', '/channels/' . rawurlencode($category_id), array(
+                'name' => substr('archived-' . sanitize_title(get_the_title($cohort_id)), 0, 100),
+            ));
+            if (is_wp_error($rename)) {
+                update_post_meta($cohort_id, '_tfp_di_end_status', 'failed');
+                update_post_meta($cohort_id, '_tfp_di_end_error', $rename->get_error_message());
+                return $rename;
+            }
         }
 
         $students = get_users(array(
@@ -612,6 +638,18 @@ final class TFP_DI_Roles {
         update_post_meta($cohort_id, '_tfp_di_end_status', $failed ? 'partial' : 'complete');
         update_post_meta($cohort_id, '_tfp_di_ended_member_sync_failures', $failed);
         return array('status' => $failed ? 'partial' : 'complete', 'members' => count($students), 'failed' => $failed);
+    }
+
+    public static function handle_provision_cohort() {
+        if (!current_user_can('manage_options')) {
+            wp_die(esc_html__('You do not have permission to provision cohort channels.', 'tfp-discord-integration'), '', array('response' => 403));
+        }
+        $cohort_id = absint($_POST['cohort_id'] ?? 0);
+        check_admin_referer('tfp_di_provision_cohort_' . $cohort_id, 'tfp_di_provision_cohort_nonce');
+        $result = self::provision_cohort($cohort_id);
+        $status = is_wp_error($result) ? 'failed' : ($result['status'] ?? 'ready');
+        wp_safe_redirect(add_query_arg('discord_provision', rawurlencode($status), function_exists('tfp_admin_cohort_detail_url') ? tfp_admin_cohort_detail_url($cohort_id) : admin_url()));
+        exit;
     }
 
     public static function handle_end_cohort() {
