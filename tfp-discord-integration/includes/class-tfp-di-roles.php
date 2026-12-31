@@ -528,17 +528,25 @@ final class TFP_DI_Roles {
             $category = self::discord_request('POST', '/guilds/' . rawurlencode((string) (self::settings()['guild_id'] ?? '')) . '/channels', array(
                 'name' => substr(sanitize_title(get_the_title($cohort_id)), 0, 90),
                 'type' => 4,
-                // Create the category with only the @everyone deny first.
-                // Full role/member overwrites are applied in the immediately
-                // following PATCH once Discord has returned the category ID.
-                'permission_overwrites' => array(
+                // Deny @everyone but explicitly allow the bot user to view
+                // and manage the category from the instant it is created.
+                // Without this initial bot overwrite, Discord hides the new
+                // private category from the bot and the follow-up PATCH fails
+                // with 50001 Missing Access.
+                'permission_overwrites' => array_values(array_filter(array(
                     array(
                         'id' => preg_replace('/[^0-9]/', '', (string) (self::settings()['guild_id'] ?? '')),
                         'type' => 0,
                         'allow' => '0',
                         'deny' => '1024',
                     ),
-                ),
+                    self::bot_user_id() !== '' ? array(
+                        'id' => self::bot_user_id(),
+                        'type' => 1,
+                        'allow' => '1040',
+                        'deny' => '0',
+                    ) : null,
+                ))),
             ));
             if (is_wp_error($category)) {
                 update_post_meta($cohort_id, '_tfp_di_provision_status', 'failed');
