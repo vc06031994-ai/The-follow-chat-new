@@ -389,6 +389,44 @@
     }
 }
 
+/* Discord connection controls — shared by student and facilitator profiles. */
+.tfp-di-connection {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    width: 100%;
+}
+
+.tfp-di-connection__status,
+.tfp-di-connection__help {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    color: var(--tfp-dash-text);
+    font: 500 14px/1.5 var(--tfp-dash-font);
+}
+
+.tfp-di-connection__indicator {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    flex: 0 0 8px;
+    border-radius: 50%;
+    background: var(--tfp-dash-teal);
+}
+
+.tfp-di-connection__actions {
+    margin: 0;
+}
+
+.tfp-di-connection .tfp-dash-btn {
+    min-height: 40px;
+    padding: 9px 18px !important;
+    font-size: 14px !important;
+}
+
 /* ---------------------------------------------------------------------
    Main content
    --------------------------------------------------------------------- */
