@@ -14,6 +14,35 @@
         const day = form.querySelector('[name="meeting_day"]');
         const name = form.querySelector('#tfp-cohort-auto-name');
         const closeButtons = modal.querySelectorAll('[data-tfp-close-cohort-modal]');
+        const facilitatorSelect = form.querySelector('[name="facilitator_ids[]"]');
+        const facilitatorChips = modal.querySelector('[data-tfp-facilitator-selected]');
+
+        function renderFacilitatorChips() {
+            if (!facilitatorSelect || !facilitatorChips) return;
+            facilitatorChips.innerHTML = '';
+            Array.prototype.forEach.call(facilitatorSelect.selectedOptions, function (option) {
+                const chip = document.createElement('span');
+                chip.className = 'tfp-cohort-facilitator-chip';
+                const label = document.createElement('span');
+                label.textContent = option.textContent;
+                const remove = document.createElement('button');
+                remove.type = 'button';
+                remove.textContent = '×';
+                remove.setAttribute('aria-label', 'Remove ' + option.textContent);
+                remove.addEventListener('click', function () {
+                    option.selected = false;
+                    renderFacilitatorChips();
+                });
+                chip.appendChild(label);
+                chip.appendChild(remove);
+                facilitatorChips.appendChild(chip);
+            });
+        }
+
+        if (facilitatorSelect) {
+            facilitatorSelect.addEventListener('change', renderFacilitatorChips);
+            renderFacilitatorChips();
+        }
 
         function courseAbbreviation(title) {
             const match = title.trim().match(/\b(\d+)\s*[- ]?\s*weeks?\b/i);
