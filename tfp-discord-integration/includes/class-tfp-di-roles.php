@@ -819,7 +819,7 @@ final class TFP_DI_Roles {
         if (!in_array($hook, array('user-edit.php', 'profile.php'), true) || !defined('WC_PLUGIN_FILE')) return;
         wp_enqueue_style('tfp-di-selectwoo', plugins_url('assets/css/select2.css', WC_PLUGIN_FILE), array(), defined('WC_VERSION') ? WC_VERSION : null);
         wp_enqueue_script('tfp-di-selectwoo', plugins_url('assets/js/selectWoo/selectWoo.full.min.js', WC_PLUGIN_FILE), array('jquery'), defined('WC_VERSION') ? WC_VERSION : null, true);
-        wp_add_inline_script('tfp-di-selectwoo', "jQuery(function($){var $cohort=$('#tfp-di-transfer-cohort');if($cohort.length&&$.fn.selectWoo&&!$cohort.hasClass('select2-hidden-accessible')){$cohort.selectWoo({width:'100%',placeholder:'Search and select a destination cohort',allowClear:true});}});");
+        wp_add_inline_script('tfp-di-selectwoo', 'jQuery(function($){var $cohort=$(\'#tfp-di-transfer-cohort\');if($cohort.length&&$.fn.selectWoo&&!$cohort.hasClass(\'select2-hidden-accessible\')){$cohort.selectWoo({width:\'100%\',placeholder:\'Search and select a destination cohort\',allowClear:true});}});');
     }
 
     public static function render_transfer_cohort_section($user) {
