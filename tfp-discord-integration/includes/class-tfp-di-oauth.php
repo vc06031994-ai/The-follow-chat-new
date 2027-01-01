@@ -30,7 +30,7 @@ final class TFP_DI_OAuth {
     .'<p class="tfp-di-connection__status"><span class="tfp-di-connection__indicator" aria-hidden="true"></span>Discord connected as <strong>'.esc_html($name?:$did).'</strong>.</p>'
     .'<form class="tfp-di-connection__actions" method="post" action="'.esc_url($disconnect_url).'" onsubmit="return confirm(\'Disconnect this Discord account from your Follow Project profile? Your TFP-managed Discord roles and private facilitator access will be removed.\');">'
     .'<input type="hidden" name="action" value="tfp_di_oauth_disconnect">'.$nonce
-    .'<button type="submit" class="tfp-dash-btn tfp-dash-btn--outline">Disconnect Discord</button>'
+    .'<button type="submit" class="tfp-dash-btn tfp-dash-btn--primary">Disconnect Discord</button>'
     .'</form></div>';
   }
   $url=wp_nonce_url(admin_url('admin-post.php?action=tfp_di_oauth_start'),'tfp_di_oauth_start');
