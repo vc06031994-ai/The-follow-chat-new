@@ -42,6 +42,7 @@ final class TFP_DI_OAuth {
     .'<button type="submit" class="tfp-dash-btn tfp-dash-btn--primary" data-tfp-discord-modal-confirm>Disconnect</button>'
     .'</div></section></div></form>'
     .'<script>(function(){var root=document.currentScript&&document.currentScript.previousElementSibling;if(!root||!root.matches("[data-tfp-discord-disconnect-form]"))return;var modal=root.querySelector("[data-tfp-discord-modal]"),panel=modal&&modal.querySelector(".tfp-di-modal__panel"),opener=root.querySelector("[data-tfp-discord-modal-open]"),closers=root.querySelectorAll("[data-tfp-discord-modal-close]");if(!modal||!opener)return;function close(){modal.hidden=true;opener.focus();}opener.addEventListener("click",function(){modal.hidden=false;panel&&panel.focus();});closers.forEach(function(btn){btn.addEventListener("click",close);});document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!modal.hidden)close();});})();</script>'
+     .'</div>';
   }
   $url=wp_nonce_url(admin_url('admin-post.php?action=tfp_di_oauth_start'),'tfp_di_oauth_start');
   return '<div class="tfp-di-connection tfp-di-connection--disconnected">'.$notice
