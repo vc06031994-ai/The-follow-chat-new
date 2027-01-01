@@ -18,10 +18,15 @@ final class TFP_DI_OAuth {
   if(!is_user_logged_in()) return '<p class="tfp-di-message">Please log in to your Follow Project account before connecting Discord.</p>';
   if(!$this->enabled()) return '<p class="tfp-di-message">Discord connection is temporarily unavailable. Please contact the site administrator.</p>';
   $uid=get_current_user_id(); $did=(string)get_user_meta($uid,'tfp_discord_user_id',true); $name=(string)get_user_meta($uid,'tfp_discord_username',true);
+  $notice='';
+  $notice_key=isset($_GET['discord'])?sanitize_key(wp_unslash($_GET['discord'])):'';
+  if($notice_key==='disconnected') $notice='<p class="tfp-di-connection__notice is-success" role="status">Discord has been disconnected from your profile.</p>';
+  elseif($notice_key==='disconnect_failed') $notice='<p class="tfp-di-connection__notice is-error" role="alert">Discord could not be disconnected completely. Your account is still linked. Please try again or contact support.</p>';
+  elseif($notice_key==='connected') $notice='<p class="tfp-di-connection__notice is-success" role="status">Discord account connected successfully.</p>';
   if($did!=='') {
    $disconnect_url=admin_url('admin-post.php');
    $nonce=wp_nonce_field('tfp_di_oauth_disconnect','tfp_di_disconnect_nonce',false,false);
-   return '<div class="tfp-di-connection tfp-di-connection--connected">'
+   return '<div class="tfp-di-connection tfp-di-connection--connected">'.$notice
     .'<p class="tfp-di-connection__status"><span class="tfp-di-connection__indicator" aria-hidden="true"></span>Discord connected as <strong>'.esc_html($name?:$did).'</strong>.</p>'
     .'<form class="tfp-di-connection__actions" method="post" action="'.esc_url($disconnect_url).'" onsubmit="return confirm(\'Disconnect this Discord account from your Follow Project profile? Your TFP-managed Discord roles and private facilitator access will be removed.\');">'
     .'<input type="hidden" name="action" value="tfp_di_oauth_disconnect">'.$nonce
@@ -29,7 +34,7 @@ final class TFP_DI_OAuth {
     .'</form></div>';
   }
   $url=wp_nonce_url(admin_url('admin-post.php?action=tfp_di_oauth_start'),'tfp_di_oauth_start');
-  return '<div class="tfp-di-connection tfp-di-connection--disconnected">'
+  return '<div class="tfp-di-connection tfp-di-connection--disconnected">'.$notice
    .'<p class="tfp-di-connection__help">Connect your Discord account to access your TFP community roles and cohort channels.</p>'
    .'<a class="tfp-dash-btn tfp-dash-btn--primary" href="'.esc_url($url).'">Connect Discord</a></div>';
  }
@@ -67,6 +72,8 @@ final class TFP_DI_OAuth {
   $discord=json_decode(wp_remote_retrieve_body($me),true);
   if(empty($discord['id'])||empty($discord['username'])) $this->fail('Discord returned incomplete account information.',502);
   $did=sanitize_text_field($discord['id']);
+  $existing_did=(string)get_user_meta($uid,'tfp_discord_user_id',true);
+  if($existing_did!=='' && $existing_did!==$did) $this->fail('Disconnect your currently linked Discord account from your profile before connecting a different account.',409);
   $owners=get_users(array('meta_key'=>'tfp_discord_user_id','meta_value'=>$did,'number'=>2,'fields'=>'ID'));
   foreach($owners as $owner){ if((int)$owner!==$uid) $this->fail('This Discord account is already linked to another Follow Project account. Please contact support.',409); }
   update_user_meta($uid,'tfp_discord_user_id',$did);
@@ -87,9 +94,11 @@ final class TFP_DI_OAuth {
   if(!is_user_logged_in()) auth_redirect();
   check_admin_referer('tfp_di_oauth_disconnect','tfp_di_disconnect_nonce');
   $uid=get_current_user_id();
+  $return=wp_get_referer();
+  $return=wp_validate_redirect($return?:$this->return_url(),$this->return_url());
   $did=(string)get_user_meta($uid,'tfp_discord_user_id',true);
   if($did===''){
-   wp_safe_redirect(add_query_arg('discord','not_connected',$this->return_url())); exit;
+   wp_safe_redirect(add_query_arg('discord','not_connected',$return)); exit;
   }
 
   // Remove only roles managed by this integration before unlinking the account.
@@ -97,7 +106,7 @@ final class TFP_DI_OAuth {
   if(class_exists('TFP_DI_Roles') && method_exists('TFP_DI_Roles','remove_managed_roles_for_discord_member')){
    $cleanup=TFP_DI_Roles::remove_managed_roles_for_discord_member($did);
    if(is_wp_error($cleanup)){
-    wp_safe_redirect(add_query_arg('discord','disconnect_failed',$this->return_url())); exit;
+    wp_safe_redirect(add_query_arg('discord','disconnect_failed',$return)); exit;
    }
   }
 
@@ -126,7 +135,7 @@ final class TFP_DI_OAuth {
   if(class_exists('TFP_DI_Roles') && method_exists('TFP_DI_Roles','sync_user_cohort_permissions')){
    TFP_DI_Roles::sync_user_cohort_permissions($uid);
   }
-  wp_safe_redirect(add_query_arg('discord','disconnected',$this->return_url())); exit;
+  wp_safe_redirect(add_query_arg('discord','disconnected',$return)); exit;
  }
  private function join_guild($s,$discord_id,$access_token){
   $bot=TFP_DI_Crypto::decrypt($s['bot_token']??''); $guild=sanitize_text_field($s['guild_id']??'');
