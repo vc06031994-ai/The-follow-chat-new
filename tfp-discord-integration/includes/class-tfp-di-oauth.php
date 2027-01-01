@@ -44,7 +44,9 @@ final class TFP_DI_OAuth {
   $s=$this->settings();
   if(!$this->enabled() || empty($s['client_id']) || empty($s['client_secret'])) wp_die('Discord integration is not fully configured. Please contact the site administrator.','Discord connection',array('response'=>503));
   $state=bin2hex(random_bytes(32)); $key='tfp_di_oauth_'.hash('sha256',$state);
-  set_transient($key,array('user_id'=>get_current_user_id()),10*MINUTE_IN_SECONDS);
+  $return=wp_get_referer();
+  $return=wp_validate_redirect($return?:$this->return_url(),$this->return_url());
+  set_transient($key,array('user_id'=>get_current_user_id(),'return_url'=>$return),10*MINUTE_IN_SECONDS);
   $params=array('client_id'=>$s['client_id'],'redirect_uri'=>$this->redirect_uri(),'response_type'=>'code','scope'=>'identify guilds.join','state'=>$state,'prompt'=>'consent');
   wp_redirect('https://discord.com/oauth2/authorize?'.http_build_query($params,'','&',PHP_QUERY_RFC3986)); exit;
  }
@@ -57,6 +59,7 @@ final class TFP_DI_OAuth {
   $key='tfp_di_oauth_'.hash('sha256',$state); $st=get_transient($key); delete_transient($key);
   if(!is_array($st)||empty($st['user_id'])) $this->fail('Your Discord connection request expired or failed its security check. Please try again.',403);
   $uid=absint($st['user_id']); if(!$uid||!get_user_by('id',$uid)) $this->fail('The WordPress account for this connection could not be found.',404);
+  $return=!empty($st['return_url'])?wp_validate_redirect($st['return_url'],$this->return_url()):$this->return_url();
   $s=$this->settings(); $secret=TFP_DI_Crypto::decrypt($s['client_secret']??'');
   if(empty($s['client_id'])||$secret==='') $this->fail('Discord OAuth credentials are missing. Please contact the site administrator.',503);
   $token=wp_remote_post('https://discord.com/api/v10/oauth2/token',array(
@@ -87,7 +90,7 @@ final class TFP_DI_OAuth {
   $join=$this->join_guild($s,$did,$tokens['access_token']);
   $role_sync = class_exists('TFP_DI_Roles') ? TFP_DI_Roles::sync_user($uid, 'oauth_connected') : array('status'=>'not_loaded');
   $role_status = is_wp_error($role_sync) ? 'pending' : ($role_sync['role'] ?? $role_sync['status'] ?? 'pending');
-  $target=add_query_arg(array('discord'=>'connected','discord_join'=>$join['status'],'discord_role_sync'=>$role_status),$this->return_url());
+  $target=add_query_arg(array('discord'=>'connected','discord_join'=>$join['status'],'discord_role_sync'=>$role_status),$return);
   wp_safe_redirect($target); exit;
  }
  public function disconnect(){
