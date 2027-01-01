@@ -85,7 +85,7 @@ function tfp_cohort_meta_box_html($post)
     // Facilitator.
     echo '<tr>';
     echo '<th scope="row"><label for="tfp_cohort_facilitator">' . esc_html__('Facilitator', 'tfp-dashboard') . '</label></th>';
-    echo '<td><select name="tfp_cohort_facilitator_user_ids[]" id="tfp_cohort_facilitator" class="regular-text" multiple size="4">';
+    echo '<td><select name="tfp_cohort_facilitator_user_ids[]" id="tfp_cohort_facilitator" class="regular-text" multiple size="3">';
     $facilitator_users = get_users([
         'role__in' => ['facilitator', 'group_leader'],
         'orderby' => 'display_name',
