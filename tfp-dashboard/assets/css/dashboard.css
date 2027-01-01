@@ -421,6 +421,23 @@
     margin: 0;
 }
 
+.tfp-di-connection__notice {
+    margin: 0;
+    padding: 9px 12px;
+    border-radius: 8px;
+    font: 500 13px/1.5 var(--tfp-dash-font);
+}
+
+.tfp-di-connection__notice.is-success {
+    color: var(--tfp-dash-teal);
+    background: rgba(0, 102, 110, .08);
+}
+
+.tfp-di-connection__notice.is-error {
+    color: #9b1c1c;
+    background: #fcebea;
+}
+
 .tfp-di-connection .tfp-dash-btn {
     min-height: 40px;
     padding: 9px 18px !important;
