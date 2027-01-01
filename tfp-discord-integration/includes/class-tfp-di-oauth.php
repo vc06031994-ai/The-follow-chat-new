@@ -28,15 +28,25 @@ final class TFP_DI_OAuth {
    $nonce=wp_nonce_field('tfp_di_oauth_disconnect','tfp_di_disconnect_nonce',false,false);
    return '<div class="tfp-di-connection tfp-di-connection--connected">'.$notice
     .'<p class="tfp-di-connection__status"><span class="tfp-di-connection__indicator" aria-hidden="true"></span>Discord connected as <strong>'.esc_html($name?:$did).'</strong>.</p>'
-    .'<form class="tfp-di-connection__actions" method="post" action="'.esc_url($disconnect_url).'" onsubmit="return confirm(\'Disconnect this Discord account from your Follow Project profile? Your TFP-managed Discord roles and private facilitator access will be removed.\');">'
+    .'<form class="tfp-di-connection__actions" method="post" action="'.esc_url($disconnect_url).'" data-tfp-discord-disconnect-form>'
     .'<input type="hidden" name="action" value="tfp_di_oauth_disconnect">'.$nonce
-    .'<button type="submit" class="tfp-dash-btn tfp-dash-btn--primary">Disconnect Discord</button>'
-    .'</form></div>';
+    .'<button type="button" class="tfp-dash-btn tfp-dash-btn--primary" data-tfp-discord-modal-open>Disconnect Discord</button>'
+    .'<div class="tfp-di-modal" data-tfp-discord-modal hidden>'
+    .'<div class="tfp-di-modal__backdrop" data-tfp-discord-modal-close></div>'
+    .'<section class="tfp-di-modal__panel" role="dialog" aria-modal="true" aria-labelledby="tfp-di-modal-title" aria-describedby="tfp-di-modal-description" tabindex="-1">'
+    .'<span class="tfp-di-modal__eyebrow">Discord account</span>'
+    .'<h3 id="tfp-di-modal-title">Disconnect Discord?</h3>'
+    .'<p id="tfp-di-modal-description">Your Discord account will be unlinked from your Follow Project profile. TFP-managed roles and private facilitator access will be removed. You can reconnect later.</p>'
+    .'<div class="tfp-di-modal__actions">'
+    .'<button type="button" class="tfp-dash-btn tfp-dash-btn--outline" data-tfp-discord-modal-close>Cancel</button>'
+    .'<button type="submit" class="tfp-dash-btn tfp-dash-btn--primary" data-tfp-discord-modal-confirm>Disconnect</button>'
+    .'</div></section></div></form>'
+    .'<script>(function(){var root=document.currentScript&&document.currentScript.previousElementSibling;if(!root||!root.matches("[data-tfp-discord-disconnect-form]"))return;var modal=root.querySelector("[data-tfp-discord-modal]"),panel=modal&&modal.querySelector(".tfp-di-modal__panel"),opener=root.querySelector("[data-tfp-discord-modal-open]"),closers=root.querySelectorAll("[data-tfp-discord-modal-close]");if(!modal||!opener)return;function close(){modal.hidden=true;opener.focus();}opener.addEventListener("click",function(){modal.hidden=false;panel&&panel.focus();});closers.forEach(function(btn){btn.addEventListener("click",close);});document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!modal.hidden)close();});})();</script>'
   }
   $url=wp_nonce_url(admin_url('admin-post.php?action=tfp_di_oauth_start'),'tfp_di_oauth_start');
   return '<div class="tfp-di-connection tfp-di-connection--disconnected">'.$notice
    .'<p class="tfp-di-connection__help">Connect your Discord account to access your TFP community roles and cohort channels.</p>'
-   .'<a class="tfp-dash-btn tfp-dash-btn--primary" href="'.esc_url($url).'">Connect Discord</a></div>';
+   .'<a class="tfp-dash-btn tfp-dash-btn--primary" href="'.esc_url($url).'" target="_blank" rel="noopener noreferrer">Connect Discord</a></div>';
  }
  public function start(){
   if(!is_user_logged_in()) auth_redirect();
