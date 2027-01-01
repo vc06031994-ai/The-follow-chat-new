@@ -156,9 +156,26 @@ final class TFP_DI_OAuth {
   if($bot===''||$guild==='') return array('status'=>'not_configured');
   $url='https://discord.com/api/v10/guilds/'.rawurlencode($guild).'/members/'.rawurlencode($discord_id);
   $r=wp_remote_request($url,array('method'=>'PUT','timeout'=>25,'headers'=>array('Authorization'=>'Bot '.$bot,'Content-Type'=>'application/json'),'body'=>wp_json_encode(array('access_token'=>$access_token))));
-  if(is_wp_error($r)) return array('status'=>'pending');
-  $code=wp_remote_retrieve_response_code($r);
+  if(is_wp_error($r)){
+   error_log('[TFP Discord] guild_join transport_error '.wp_json_encode(array(
+    'error_code'=>$r->get_error_code(),
+    'error_message'=>sanitize_text_field($r->get_error_message())
+   )));
+   return array('status'=>'pending');
+  }
+  $code=(int)wp_remote_retrieve_response_code($r);
   if($code===201||$code===204) return array('status'=>'joined');
+  $body=(string)wp_remote_retrieve_body($r);
+  $decoded=json_decode($body,true);
+  $discord_error=is_array($decoded)?array(
+   'code'=>isset($decoded['code'])?(int)$decoded['code']:null,
+   'message'=>isset($decoded['message'])?sanitize_text_field($decoded['message']):'',
+   'errors'=>isset($decoded['errors'])?$decoded['errors']:null
+  ):array('body_excerpt'=>substr(sanitize_text_field($body),0,1000));
+  error_log('[TFP Discord] guild_join api_error '.wp_json_encode(array(
+   'http_status'=>$code,
+   'discord_response'=>$discord_error
+  )));
   if($code===400) return array('status'=>'already_or_invalid');
   return array('status'=>'pending');
  }
