@@ -1,0 +1,217 @@
+/* Vulture Concepts - Woo Variation Shortcode */
+.vc-wc-variation-shortcode {
+    font-family: "Eudoxus Sans", Sans-serif !important;
+    width: 100% !important;
+}
+
+.vc-wc-variation-shortcode *,
+.vc-wc-variation-shortcode select,
+.vc-wc-variation-shortcode button {
+    font-family: "Eudoxus Sans", Sans-serif !important;
+}
+
+.vc-wc-variation-shortcode .vc-wc-variation-price,
+.vc-wc-variation-shortcode .vc-wc-variation-price *,
+.vc-wc-variation-shortcode .vc-wc-variation-price .amount,
+.vc-wc-variation-shortcode .vc-wc-variation-price ins .amount,
+.vc-wc-variation-shortcode .vc-wc-variation-price del .amount {
+    color: #151411 !important;
+	font-size:inherit !important
+}
+
+/* Keep the price colour identical for the default and selected variation. */
+.vc-wc-variation-shortcode .vc-wc-variation-price del {
+    color: #151411 !important;
+    opacity: .7 !important;
+}
+
+/* Variation dropdowns follow the compact Figma proportions, not button width. */
+.vc-wc-variation-shortcode .vc-wc-variation-selects {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    justify-content: flex-start !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+    width: 100% !important;
+    margin: 0 0 30px !important;
+}
+
+.vc-wc-variation-shortcode .vc-wc-variation-select {
+    position: relative !important;
+    flex: 0 0 auto !important;
+    width: 150px !important;
+    min-width: 0 !important;
+}
+
+.vc-wc-variation-shortcode .vc-wc-variation-select:nth-child(2) {
+    width: 120px !important;
+}
+
+.vc-wc-variation-shortcode .vc-wc-variation-select select {
+    -webkit-appearance: none !important;
+    appearance: none !important;
+    width: 100% !important;
+    height: 48px !important;
+    min-height: 48px !important;
+    margin: 0 !important;
+    padding: 0 42px 0 16px !important;
+    border: 1px solid #cbd0d6 !important;
+    border-radius: 6px !important;
+    background-color: #ffffff !important;
+    background-image: none !important;
+    color: #151411 !important;
+    font-size: 15px !important;
+    line-height: 1.2 !important;
+    font-weight: 400 !important;
+    font-family: "Eudoxus Sans", Sans-serif !important;
+    box-shadow: none !important;
+    outline: none !important;
+    cursor: pointer !important;
+}
+
+.vc-wc-variation-shortcode .vc-wc-variation-price {
+    margin: 0 0 30px !important;
+    font-size: clamp(2rem, 2.3vw, 2.75rem) !important;
+    font-weight: 700 !important;
+	line-height:130% !important;
+    color: #151411 !important;
+}
+
+.vc-wc-variation-shortcode .vc-wc-variation-price p {
+    margin: 0 !important;
+}
+
+.vc-wc-variation-shortcode .vc-wc-variation-price del,
+.vc-wc-variation-shortcode .vc-wc-variation-price ins {
+    text-decoration: none !important;
+}
+
+.vc-wc-variation-shortcode .vc-wc-variation-form {
+    width: 100% !important;
+    margin: 0 !important;
+}
+
+.vc-wc-variation-shortcode .vc-wc-variation-select::after {
+    content: '' !important;
+    position: absolute !important;
+    right: 18px !important;
+    top: 50% !important;
+    width: 8px !important;
+    height: 8px !important;
+    border-right: 1.5px solid #52606d !important;
+    border-bottom: 1.5px solid #52606d !important;
+    transform: translateY(-70%) rotate(45deg) !important;
+    pointer-events: none !important;
+}
+
+.vc-wc-variation-shortcode .vc-wc-variation-select select:focus {
+    border-color: #155e66 !important;
+    box-shadow: 0 0 0 2px rgba(21, 94, 102, .10) !important;
+}
+
+.vc-wc-variation-shortcode .reset_variations {
+    display: none !important;
+}
+
+.vc-wc-variation-shortcode .single_variation_wrap {
+    width: 100% !important;
+}
+
+.vc-wc-variation-shortcode .woocommerce-variation-description,
+.vc-wc-variation-shortcode .woocommerce-variation-availability {
+    display: none !important;
+}
+
+.vc-wc-variation-shortcode .woocommerce-variation-price {
+    display: none !important;
+}
+
+.vc-wc-variation-shortcode .vc-wc-variation-actions {
+    display: flex !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+    width: 100% !important;
+    margin: 0 !important;
+}
+
+.vc-wc-variation-shortcode .vc-wc-variation-actions .button,
+.vc-wc-variation-shortcode .vc-wc-variation-actions button {
+    flex: 1 1 0 !important;
+    width: 50% !important;
+    margin: 0 !important;
+    padding: 12px 18px !important;
+    border-radius: 8px !important;
+    font-family: "Eudoxus Sans", Sans-serif !important;
+    font-size: 18px !important;
+    line-height: 130% !important;
+    font-weight: 500 !important;
+    text-align: center !important;
+    transition: background-color .2s ease, border-color .2s ease, color .2s ease, opacity .2s ease !important;
+}
+
+.vc-wc-variation-shortcode .vc-wc-buy-now-button {
+    border: 1px solid #00666E !important;
+    background: #00666E !important;
+    color: #ffffff !important;
+}
+
+.vc-wc-variation-shortcode .single_add_to_cart_button {
+    border: 1px solid #c4c4c4 !important;
+    background: #ffffff !important;
+    color: #3d4650 !important;
+}
+
+.vc-wc-variation-shortcode .vc-wc-buy-now-button:hover:not(:disabled){
+	background: transparent !important;
+	color: #00666E !important;
+}
+
+.vc-wc-variation-shortcode .single_add_to_cart_button:hover:not(:disabled){
+	background: #00666E !important;
+	border-color: #00666E !important;
+	color: #fff !important;
+}
+/* .vc-wc-variation-shortcode .vc-wc-variation-actions .button:hover:not(:disabled),
+.vc-wc-variation-shortcode .vc-wc-variation-actions button:hover:not(:disabled) {
+    background: transparent !important;
+	color: #00666E !important;
+} */
+
+.vc-wc-variation-shortcode .vc-wc-variation-actions .disabled,
+.vc-wc-variation-shortcode .vc-wc-variation-actions button:disabled {
+    opacity: .55 !important;
+    cursor: not-allowed !important;
+}
+
+.vc-wc-variation-shortcode .quantity,
+.vc-wc-variation-shortcode .quantity input.qty {
+    display: none !important;
+}
+
+@media (max-width: 767px) {
+    .vc-wc-variation-shortcode .vc-wc-variation-selects,
+    .vc-wc-variation-shortcode .vc-wc-variation-actions {
+        gap: 8px !important;
+    }
+
+    .vc-wc-variation-shortcode .vc-wc-variation-select {
+        width: 50% !important;
+    }
+
+    .vc-wc-variation-shortcode .vc-wc-variation-select:nth-child(2) {
+        width: 50% !important;
+    }
+
+    .vc-wc-variation-shortcode .vc-wc-variation-select select {
+        min-height: 46px !important;
+        height: 46px !important;
+        font-size: 14px !important;
+    }
+
+    .vc-wc-variation-shortcode .vc-wc-variation-actions .button,
+    .vc-wc-variation-shortcode .vc-wc-variation-actions button {
+        min-height: 52px !important;
+        height: 52px !important;
+        font-size: 14px !important;
+    }
+}
