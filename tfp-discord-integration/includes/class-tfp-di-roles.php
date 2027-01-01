@@ -1010,11 +1010,37 @@ final class TFP_DI_Roles {
             $results['assigned'][] = $role_id;
         }
 
-        // Course-specific roles are additive in this phase. Do not remove any
-        // previously assigned course role here: completed-course retention is
-        // part of the agreed client behaviour and is handled by completion rules.
+        // Reconcile mapped course roles: remove managed course roles that are
+        // no longer required, while retaining roles for active or completed
+        // courses. Never remove an ID that is also serving a target static or
+        // current cohort role.
+        foreach ($course_role_ids as $role_id) {
+            if ($role_id === ''
+                || in_array($role_id, $target_course_ids, true)
+                || in_array($role_id, $target_static_ids, true)
+                || $role_id === $target_cohort_role
+            ) {
+                continue;
+            }
+
+            $response = wp_remote_request($base . '/roles/' . rawurlencode($role_id), array(
+                'method' => 'DELETE',
+                'timeout' => 20,
+                'headers' => $headers,
+            ));
+            if (is_wp_error($response)) {
+                return new WP_Error('tfp_di_course_role_remove_failed', $response->get_error_message());
+            }
+            $code = (int) wp_remote_retrieve_response_code($response);
+            if (!in_array($code, array(204, 404), true)) {
+                return new WP_Error('tfp_di_course_role_remove_failed', 'Discord returned HTTP ' . $code . ' while removing an obsolete course-specific role.');
+            }
+            $results['removed'][] = 'course:' . $role_id;
+        }
+
+        // Assign mapped course roles required by active or completed courses.
         foreach ($target_course_ids as $role_id) {
-            if (in_array($role_id, $target_static_ids, true)) continue;
+            if (in_array($role_id, $target_static_ids, true) || $role_id === $target_cohort_role) continue;
             $response = wp_remote_request($base . '/roles/' . rawurlencode($role_id), array(
                 'method' => 'PUT',
                 'timeout' => 20,
