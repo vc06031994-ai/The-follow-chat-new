@@ -26,6 +26,7 @@ final class TFP_DI_Roles {
         add_action('remove_user_role', array(__CLASS__, 'user_role_removed'), 20, 2);
         add_action('save_post_tfp_cohort', array(__CLASS__, 'cohort_saved'), 99, 3);
         add_action('edit_user_profile', array(__CLASS__, 'render_transfer_cohort_section'));
+        add_action('admin_enqueue_scripts', array(__CLASS__, 'enqueue_transfer_cohort_selectwoo'));
         add_action('edit_user_profile_update', array(__CLASS__, 'handle_transfer_cohort_profile_update'));
         add_action('added_user_meta', array(__CLASS__, 'user_meta_changed'), 20, 4);
         add_action('updated_user_meta', array(__CLASS__, 'user_meta_changed'), 20, 4);
@@ -813,6 +814,14 @@ final class TFP_DI_Roles {
         exit;
     }
 
+    /** Load the same WooCommerce SelectWoo library used by TFP dashboard filters on user edit screens. */
+    public static function enqueue_transfer_cohort_selectwoo($hook) {
+        if (!in_array($hook, array('user-edit.php', 'profile.php'), true) || !defined('WC_PLUGIN_FILE')) return;
+        wp_enqueue_style('tfp-di-selectwoo', plugins_url('assets/css/select2.css', WC_PLUGIN_FILE), array(), defined('WC_VERSION') ? WC_VERSION : null);
+        wp_enqueue_script('tfp-di-selectwoo', plugins_url('assets/js/selectWoo/selectWoo.full.min.js', WC_PLUGIN_FILE), array('jquery'), defined('WC_VERSION') ? WC_VERSION : null, true);
+        wp_add_inline_script('tfp-di-selectwoo', "jQuery(function($){var $cohort=$('#tfp-di-transfer-cohort');if($cohort.length&&$.fn.selectWoo&&!$cohort.hasClass('select2-hidden-accessible')){$cohort.selectWoo({width:'100%',placeholder:'Search and select a destination cohort',allowClear:true});}});");
+    }
+
     public static function render_transfer_cohort_section($user) {
         if (!current_user_can('manage_options') || !$user instanceof WP_User) return;
         $active_courses = self::active_course_ids($user->ID);
@@ -830,23 +839,45 @@ final class TFP_DI_Roles {
         $current = absint(get_user_meta($user->ID, 'tfp_cohort_choice', true));
         $last = get_user_meta($user->ID, '_tfp_di_last_cohort_transfer', true);
         ?>
-        <h2><?php esc_html_e('Transfer Cohort', 'tfp-discord-integration'); ?></h2>
-        <table class="form-table" role="presentation"><tbody>
-        <tr><th><label for="tfp-di-transfer-cohort"><?php esc_html_e('Current cohort', 'tfp-discord-integration'); ?></label></th>
-            <td><p><?php echo $current ? esc_html(get_the_title($current)) : esc_html__('No cohort assigned', 'tfp-discord-integration'); ?></p></td></tr>
-        <tr><th><label for="tfp-di-transfer-cohort"><?php esc_html_e('New cohort', 'tfp-discord-integration'); ?></label></th>
-            <td>
+        <div class="tfp-di-transfer-card">
+            <h2><?php esc_html_e('Cohort Assignment', 'tfp-discord-integration'); ?></h2>
+            <p class="tfp-di-transfer-intro"><?php esc_html_e('Review the student’s current cohort or move them to another active cohort linked to a course they can access.', 'tfp-discord-integration'); ?></p>
+            <div class="tfp-di-transfer-current">
+                <span><?php esc_html_e('Current cohort', 'tfp-discord-integration'); ?></span>
+                <strong><?php echo $current ? esc_html(get_the_title($current)) : esc_html__('No cohort assigned', 'tfp-discord-integration'); ?></strong>
+            </div>
+            <?php if ($cohorts) : ?>
+                <div class="tfp-di-transfer-destination">
+                    <label for="tfp-di-transfer-cohort"><?php esc_html_e('New cohort', 'tfp-discord-integration'); ?></label>
+                    <select name="tfp_di_transfer_cohort_id" id="tfp-di-transfer-cohort" class="tfp-di-cohort-select" style="width:100%">
+                        <option value=""><?php esc_html_e('Search and select a destination cohort', 'tfp-discord-integration'); ?></option>
+                        <?php foreach ($cohorts as $cohort) : if ($cohort->ID === $current || self::cohort_is_ended($cohort->ID)) continue; ?>
+                            <option value="<?php echo esc_attr($cohort->ID); ?>"><?php echo esc_html($cohort->post_title); ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <p class="description"><?php esc_html_e('Only published cohorts linked to the student’s currently active courses are available.', 'tfp-discord-integration'); ?></p>
+                </div>
                 <?php wp_nonce_field('tfp_di_transfer_cohort_' . $user->ID, 'tfp_di_transfer_cohort_nonce'); ?>
-                <select name="tfp_di_transfer_cohort_id" id="tfp-di-transfer-cohort">
-                    <option value=""><?php esc_html_e('Select a destination cohort', 'tfp-discord-integration'); ?></option>
-                    <?php foreach ($cohorts as $cohort) : if ($cohort->ID === $current || self::cohort_is_ended($cohort->ID)) continue; ?>
-                        <option value="<?php echo esc_attr($cohort->ID); ?>"><?php echo esc_html($cohort->post_title); ?></option>
-                    <?php endforeach; ?>
-                </select>
-                <p class="description"><?php esc_html_e('Only published cohorts linked to the student’s currently active courses are available.', 'tfp-discord-integration'); ?></p>
-                <p><button type="submit" class="button button-secondary" name="tfp_di_transfer_cohort_submit" value="1"><?php esc_html_e('Transfer Cohort', 'tfp-discord-integration'); ?></button></p>
-                <?php if (is_array($last) && !empty($last['message'])) : ?><p class="description"><?php echo esc_html($last['message']); ?></p><?php endif; ?>
-            </td></tr></tbody></table>
+                <p><button type="submit" class="button button-primary" name="tfp_di_transfer_cohort_submit" value="1"><?php esc_html_e('Transfer Student', 'tfp-discord-integration'); ?></button></p>
+            <?php else : ?>
+                <p class="description"><?php esc_html_e('No other active cohort is available for the student’s current course access.', 'tfp-discord-integration'); ?></p>
+            <?php endif; ?>
+            <?php if (is_array($last) && !empty($last['message'])) : ?>
+                <p class="tfp-di-transfer-result"><?php echo esc_html($last['message']); ?></p>
+            <?php endif; ?>
+        </div>
+        <style>
+            .tfp-di-transfer-card{max-width:760px;margin:22px 0 30px;padding:22px 24px;background:#fff;border:1px solid #dcdcde;border-radius:10px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+            .tfp-di-transfer-card h2{margin:0 0 7px!important;padding:0!important;font-size:19px!important}
+            .tfp-di-transfer-intro{margin:0 0 18px;color:#646970;font-size:13px}
+            .tfp-di-transfer-current{display:flex;flex-direction:column;gap:5px;margin-bottom:18px;padding:13px 15px;background:#f6f7f7;border:1px solid #e5e7e7;border-radius:7px}
+            .tfp-di-transfer-current span,.tfp-di-transfer-destination label{font-size:12px;font-weight:600;color:#50575e}
+            .tfp-di-transfer-current strong{font-size:14px;color:#1d2327}
+            .tfp-di-transfer-destination{max-width:520px;margin-bottom:15px}
+            .tfp-di-transfer-destination label{display:block;margin-bottom:7px}
+            .tfp-di-transfer-destination .select2-container{width:100%!important}
+            .tfp-di-transfer-result{margin:14px 0 0;padding:10px 12px;background:#f0f6fc;border-left:3px solid #2271b1}
+        </style>
         <?php
     }
 
