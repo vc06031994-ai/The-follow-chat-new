@@ -149,6 +149,48 @@ final class TFP_DI_Roles {
         return in_array($course_id, $active_course_ids, true) ? $cohort_id : 0;
     }
 
+    /**
+     * Remove only TFP-managed roles from a Discord member during account disconnect.
+     * Unrelated community, language, badge and MEE6 roles are deliberately preserved.
+     */
+    public static function remove_managed_roles_for_discord_member($discord_id) {
+        $discord_id = preg_replace('/[^0-9]/', '', (string) $discord_id);
+        if ($discord_id === '') return new WP_Error('tfp_di_invalid_discord_user', 'Invalid Discord account.');
+        $settings = self::settings();
+        $guild_id = preg_replace('/[^0-9]/', '', (string) ($settings['guild_id'] ?? ''));
+        if ($guild_id === '') return new WP_Error('tfp_di_not_configured', 'Discord server ID is missing.');
+        foreach (self::managed_role_ids() as $role_id) {
+            $role_id = preg_replace('/[^0-9]/', '', (string) $role_id);
+            if ($role_id === '') continue;
+            $result = self::discord_request('DELETE', '/guilds/' . rawurlencode($guild_id) . '/members/' . rawurlencode($discord_id) . '/roles/' . rawurlencode($role_id));
+            if (is_wp_error($result)) {
+                $data = $result->get_error_data();
+                if (is_array($data) && (int) ($data['status'] ?? 0) === 404) continue;
+                return $result;
+            }
+        }
+        return array('status' => 'managed_roles_removed');
+    }
+
+    /**
+     * Rebuild private-channel permissions for cohorts where this user is assigned
+     * as a facilitator, after their Discord identity has been unlinked.
+     */
+    public static function sync_user_cohort_permissions($user_id) {
+        $user_id = absint($user_id);
+        if (!$user_id) return;
+        $cohorts = get_posts(array(
+            'post_type' => 'tfp_cohort',
+            'post_status' => array('publish', 'private'),
+            'posts_per_page' => -1,
+            'fields' => 'ids',
+        ));
+        foreach ($cohorts as $cohort_id) {
+            if (!in_array($user_id, self::cohort_facilitator_user_ids($cohort_id), true)) continue;
+            self::sync_cohort_channel_permissions($cohort_id, self::cohort_is_ended($cohort_id));
+        }
+    }
+
     /** Return all explicitly configured TFP role IDs, including dynamic mappings. */
     public static function managed_role_ids() {
         $ids = self::role_ids();
