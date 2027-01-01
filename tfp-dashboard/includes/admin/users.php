@@ -7,6 +7,41 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+/**
+ * Handle cohort transfers from the TFP Admin Dashboard Users screen.
+ * Reuses the Discord integration's existing validation and role-sync workflow.
+ */
+add_action('admin_post_tfp_admin_dashboard_transfer_cohort', function () {
+    if (!current_user_can('manage_options')) {
+        wp_die(esc_html__('You do not have permission to transfer cohorts.', 'tfp-dashboard'), 403);
+    }
+
+    $user_id = absint($_POST['tfp_admin_transfer_user_id'] ?? 0);
+    check_admin_referer('tfp_admin_dashboard_transfer_' . $user_id, 'tfp_admin_transfer_nonce');
+
+    $new_cohort_id = absint($_POST['tfp_admin_transfer_cohort_id'] ?? 0);
+    if (!$user_id || !get_userdata($user_id) || !$new_cohort_id) {
+        wp_safe_redirect(add_query_arg('cohort_transfer', 'invalid', tfp_admin_users_home_url()));
+        exit;
+    }
+
+    if (!class_exists('TFP_DI_Roles') || !is_callable(['TFP_DI_Roles', 'handle_transfer_cohort_profile_update'])) {
+        wp_safe_redirect(add_query_arg('cohort_transfer', 'unavailable', tfp_admin_users_home_url()));
+        exit;
+    }
+
+    // The integration handler owns destination validation, cohort metadata,
+    // seat-cache invalidation and Discord role synchronization.
+    $_POST['tfp_di_transfer_cohort_submit'] = '1';
+    $_POST['tfp_di_transfer_cohort_id'] = $new_cohort_id;
+    $_POST['tfp_di_transfer_cohort_nonce'] = wp_create_nonce('tfp_di_transfer_cohort_' . $user_id);
+    $_REQUEST['tfp_di_transfer_cohort_nonce'] = $_POST['tfp_di_transfer_cohort_nonce'];
+    TFP_DI_Roles::handle_transfer_cohort_profile_update($user_id);
+
+    wp_safe_redirect(add_query_arg('cohort_transfer', 'processed', tfp_admin_users_home_url()));
+    exit;
+});
+
 /** Resolve the dedicated System Health page URL. */
 function tfp_admin_system_health_page_url() {
     return home_url('/admin-system-health/');
@@ -499,7 +534,50 @@ function tfp_admin_users_home_render() {
                                     <td><?php echo esc_html($cohort ?: '—'); ?></td>
                                     <td><span class="tfp-admin-overview-flags"><svg class="tfp-admin-flag-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 2v12" fill="none" stroke="#171717" stroke-width="1.2"/><path d="M3.8 2.5 13.5 5.1 3.8 7.8Z" fill="#c51f30"/></svg><?php echo esc_html(number_format_i18n($flag_count)); ?></span></td>
                                     <td><?php echo esc_html($last_login ? wp_date('M j, g:ia', strtotime($last_login)) : '—'); ?></td>
-                                    <td><a class="tfp-admin-overview-view" href="<?php echo esc_url(get_edit_user_link($person->ID)); ?>"><?php esc_html_e('View', 'tfp-dashboard'); ?></a></td>
+                                    <td>
+                                        <a class="tfp-admin-overview-view" href="<?php echo esc_url(get_edit_user_link($person->ID)); ?>"><?php esc_html_e('View', 'tfp-dashboard'); ?></a>
+                                        <?php
+                                        $transfer_courses = class_exists('TFP_DI_Roles') ? TFP_DI_Roles::active_course_ids($person->ID) : [];
+                                        $transfer_cohorts = $transfer_courses ? get_posts([
+                                            'post_type' => 'tfp_cohort',
+                                            'post_status' => 'publish',
+                                            'posts_per_page' => -1,
+                                            'orderby' => 'title',
+                                            'order' => 'ASC',
+                                            'meta_query' => [[
+                                                'key' => '_related_course',
+                                                'value' => $transfer_courses,
+                                                'compare' => 'IN',
+                                            ]],
+                                        ]) : [];
+                                        $last_transfer = get_user_meta($person->ID, '_tfp_di_last_cohort_transfer', true);
+                                        ?>
+                                        <?php if ($transfer_cohorts && class_exists('TFP_DI_Roles')) : ?>
+                                            <details class="tfp-admin-cohort-transfer">
+                                                <summary><?php esc_html_e('Transfer Cohort', 'tfp-dashboard'); ?></summary>
+                                                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                                                    <input type="hidden" name="action" value="tfp_admin_dashboard_transfer_cohort">
+                                                    <input type="hidden" name="tfp_admin_transfer_user_id" value="<?php echo esc_attr($person->ID); ?>">
+                                                    <?php wp_nonce_field('tfp_admin_dashboard_transfer_' . $person->ID, 'tfp_admin_transfer_nonce'); ?>
+                                                    <label>
+                                                        <span><?php esc_html_e('Destination cohort', 'tfp-dashboard'); ?></span>
+                                                        <select name="tfp_admin_transfer_cohort_id" required>
+                                                            <option value=""><?php esc_html_e('Select cohort', 'tfp-dashboard'); ?></option>
+                                                            <?php foreach ($transfer_cohorts as $transfer_cohort) :
+                                                                if ($transfer_cohort->ID === $cohort_id || TFP_DI_Roles::cohort_is_ended($transfer_cohort->ID)) continue;
+                                                            ?>
+                                                                <option value="<?php echo esc_attr($transfer_cohort->ID); ?>"><?php echo esc_html($transfer_cohort->post_title); ?></option>
+                                                            <?php endforeach; ?>
+                                                        </select>
+                                                    </label>
+                                                    <button type="submit" class="tfp-admin-filter-submit"><?php esc_html_e('Transfer', 'tfp-dashboard'); ?></button>
+                                                </form>
+                                                <?php if (is_array($last_transfer) && !empty($last_transfer['message'])) : ?>
+                                                    <small><?php echo esc_html($last_transfer['message']); ?></small>
+                                                <?php endif; ?>
+                                            </details>
+                                        <?php endif; ?>
+                                    </td>
                                 </tr>
                             <?php endforeach; else : ?><tr><td colspan="7" class="tfp-admin-overview-empty"><?php esc_html_e('No users found.', 'tfp-dashboard'); ?></td></tr><?php endif; ?>
                             </tbody>
