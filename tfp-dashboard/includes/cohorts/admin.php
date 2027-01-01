@@ -96,7 +96,9 @@ function tfp_cohort_meta_box_html($post)
         echo '<option value="' . esc_attr($u->ID) . '" ' . selected(in_array((int) $u->ID, $facilitator_user_ids, true), true, false) . '>' . esc_html($u->display_name . ' (' . $u->user_email . ')') . '</option>';
     }
     echo '</select>';
-    echo '<p class="description">' . esc_html__('Select one or more facilitators. Every assigned facilitator receives access to this cohort’s Discord category and all three channels.', 'tfp-dashboard') . '</p>';
+    echo '<div class="tfp-cohort-facilitator-selected" data-tfp-facilitator-selected aria-live="polite"></div>';
+    echo '<p class="description">' . esc_html__('Select one or more facilitators. Remove an assigned facilitator using the × button below. Every assigned facilitator receives access to this cohort’s Discord category and all three channels.', 'tfp-dashboard') . '</p>';
+    echo '<style>.tfp-cohort-facilitator-selected{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;max-width:520px}.tfp-cohort-facilitator-chip{display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid #d0d5dd;border-radius:7px;background:#f8fafc;font-size:13px}.tfp-cohort-facilitator-chip button{border:0;background:transparent;color:#b42318;font-size:18px;line-height:1;cursor:pointer;padding:0 2px}.tfp-cohort-facilitator-chip button:focus{outline:2px solid #2271b1;outline-offset:2px}</style>';
     echo '</td></tr>';
 
     // Seats total.
@@ -114,6 +116,7 @@ function tfp_cohort_meta_box_html($post)
     echo '</td></tr>';
 
     echo '</tbody></table>';
+    echo '<script>(function(){var s=document.getElementById("tfp_cohort_facilitator"),box=document.querySelector("[data-tfp-facilitator-selected]");if(!s||!box||s.dataset.tfpChipsReady==="1")return;s.dataset.tfpChipsReady="1";function draw(){box.innerHTML="";Array.prototype.forEach.call(s.selectedOptions,function(o){var chip=document.createElement("span");chip.className="tfp-cohort-facilitator-chip";var label=document.createElement("span");label.textContent=o.textContent;var b=document.createElement("button");b.type="button";b.textContent="×";b.setAttribute("aria-label","Remove "+o.textContent);b.addEventListener("click",function(){o.selected=false;draw();});chip.appendChild(label);chip.appendChild(b);box.appendChild(chip);});}s.addEventListener("change",draw);draw();})();</script>';
 
     // A quick read-out of the live seat count for admins.
     if (function_exists('tfp_cohort_seats_taken')) {
